@@ -11,13 +11,10 @@ import { CardData } from '../Components/Playground';
 export async function ReleasePrevCard(
   room: RoomData,
   roomId: number,
-  setCardSent: React.Dispatch<React.SetStateAction<boolean>>,
-  setPrevCard: React.Dispatch<React.SetStateAction<CardData | undefined>>,
+  // setPrevCard: React.Dispatch<React.SetStateAction<CardData | undefined>>,
   myPlayerId: string,
 ) {
   const db = getDatabase(getApp());
-
-  setCardSent(true);
 
   if (!room || !room.activePlayer || !myPlayerId) return;
 
@@ -57,10 +54,12 @@ export async function ReleasePrevCard(
       blockedPriority: prev.priority,
       untilTurn: (room.turnNumber ?? 0) + 1,
     },
+
+    cardSent: true,
     turnNumber: (room.turnNumber ?? 0) + 1,
   };
 
   await update(ref(db, `room/${roomId}`), updates);
 
-  setPrevCard(undefined);
+  // setPrevCard(undefined);
 }

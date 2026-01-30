@@ -118,6 +118,13 @@ export default function Playground() {
 
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+
+  const safeX = insets.left;
+  const safeY = insets.top;
+
+  const safeWidth = width - insets.left - insets.right;
+  const safeHeight = height - insets.top - insets.bottom;
+
   const cardDeck = useDeck();
 
   const bg = useImage(require('../../assets/poker-bg.png'));
@@ -127,8 +134,8 @@ export default function Playground() {
 
   const cardWidth = width * 0.1;
   const cardHeight = cardWidth * 1.2;
-  const deckX = width / 2 - cardWidth / 2;
-  const deckY = height / 2 - cardHeight / 2;
+  const deckX = safeX + safeWidth / 2 - cardWidth / 2;
+  const deckY = safeY + safeHeight / 2 - cardHeight / 2;
 
   const prevCardX = deckX;
   const prevCardY = deckY - (cardHeight * 3) / 2;
@@ -136,10 +143,10 @@ export default function Playground() {
   const discardedCardX = deckX;
   const discardedCardY = deckY + (cardHeight * 3) / 2;
 
-  const tableWidth = width * 0.8;
-  const tableHeight = height * 0.5;
-  const tableX = width / 2 - tableWidth / 2;
-  const tableY = height / 2 - tableHeight / 2;
+  const tableWidth = safeWidth * 0.8;
+  const tableHeight = safeHeight * 0.5;
+  const tableX = safeX + safeWidth / 2 - tableWidth / 2;
+  const tableY = safeY + safeHeight / 2 - tableHeight / 2;
 
   const userSize = 40;
 
@@ -172,11 +179,13 @@ export default function Playground() {
     } else if (room?.status !== 'ended') return;
 
     const winners = room.result?.winners;
+    console.log('🚀 ~ Playground ~ winners:', winners);
     if (!winners?.length) return;
 
-    const name = room.players[winners]?.userName;
+    // const name = room.players[winners]?.userName;
+    // console.log('🚀 ~ Playground ~ name:', name);
 
-    setWinningPlayer(name);
+    setWinningPlayer(winners);
     setShowModal(true);
   }, [room?.status]);
 
@@ -224,11 +233,11 @@ export default function Playground() {
     }
     const positions: Positions[] = [];
 
-    const cx = width / 2;
-    const cy = height / 2;
+    const cx = safeX + safeWidth / 2;
+    const cy = safeY + safeHeight / 2;
 
-    const rx = width / 2 - userSize / 2 - 20;
-    const ry = height / 2 - userSize / 2 - 40;
+    const rx = safeWidth / 2 - userSize / 2 - 20;
+    const ry = safeHeight / 2 - userSize / 2 - 40;
 
     const startAngle = Math.PI / 2;
     const angleStep = (2 * Math.PI) / playersCount;
@@ -369,8 +378,8 @@ export default function Playground() {
   }
 
   const endBtnPos = {
-    x: width / 2 - 40,
-    y: (height * 4) / 5,
+    x: safeX + safeWidth / 2 - 40,
+    y: safeY + safeHeight - 160,
   };
 
   let cards: CardData[] = useGameStarted(roomId, gameStarted, room?.players);
@@ -789,46 +798,12 @@ export default function Playground() {
     return () => unsubscribe();
   }, [roomId, user]);
 
-  // useEffect(() => {
-  //   if (!room || !room.activePlayer || !room.players || !myPlayerId) return;
 
-  //   console.log('🚀 ~ Playground ~ myPlayerId:', myPlayerId);
-  //   const disconnectedRef = ref(
-  //     db,
-  //     `room/${roomId}/players/${myPlayerId}/dropped`,
-  //   );
+  const activePlayerDropped =
+  room?.activePlayer
+    ? room?.players?.[room.activePlayer]?.dropped
+    : undefined;
 
-  //   onDisconnect(disconnectedRef).set(true);
-
-  //   const activePlayerId = room.activePlayer;
-  //   const activePlayer = room.players[activePlayerId];
-
-  //   if (activePlayer?.dropped) {
-  //     if (user?.uid === room.hostUid) {
-  //       console.log(
-  //         `[Bot] Host taking over for dropped player: ${activePlayerId}`,
-  //       );
-  //       const release = async () => {
-  //         if (!room || !myPlayerId) return;
-  //         await ReleaseOneMoreCard(
-  //           room,
-  //           roomId,
-  //           setCardSent,
-  //           myPlayerId,
-  //           cardDeck,
-  //         );
-  //       };
-  //       release();
-
-  //       Bot(room, roomId, setCardSent, logicalCards, activePlayerId, cards);
-  //     }
-  //   }
-  // }, [room?.activePlayer, room?.players, myPlayerId, user?.uid]);
-
-  // const release = async () => {
-  //   if (!room || !myPlayerId) return;
-  //   await ReleaseOneMoreCard(room, roomId, setCardSent, myPlayerId, cardDeck);
-  // };
 
   useEffect(() => {
     if (!room || !room.activePlayer || !room.players || !myPlayerId) return;
@@ -860,31 +835,12 @@ export default function Playground() {
           console.log(`[Bot] Host executing turn for: ${activePlayerId}`);
 
           try {
-            if (cardSent) {
-              console.log('🚀 ~ executeBotTurn ~ cardSent:', cardSent);
-              console.log('[Release] One card already sent');
-              return;
-            }
-
-            console.log('going to release from deck');
-            await ReleaseOneMoreCard(
-              room,
-              roomId,
-              setCardSent,
-              activePlayerId,
-              cardDeck,
-            );
-            setCardSent(true);
-
-            setTimeout(() => {
-              Bot(
-                roomId,
-                setCardSent,
-                activePlayerId,
-              );
-              // setCardSent(true);
-              console.log('going to remove one card');
-            }, 3000);
+            console.log('🚀 ~ executeBotTurn ~ cardSent:', room?.cardSent);
+        
+            console.log("bot is called");
+             await Bot(roomId, activePlayerId, cardDeck);
+      
+        
           } catch (error) {
             console.error('Bot turn failed', error);
           }
@@ -893,7 +849,26 @@ export default function Playground() {
         executeBotTurn();
       }
     }
-  }, [room?.activePlayer, room?.players, myPlayerId, user?.uid]);
+  }, [room?.activePlayer,activePlayerDropped,  myPlayerId, user?.uid]);
+
+  useEffect(() => {
+    if (!roomId || !myPlayerId) return;
+
+    const infoRef = ref(db, '.info/connected');
+    const playerRef = ref(db, `room/${roomId}/players/${myPlayerId}`);
+
+    const unsubscribe = onValue(infoRef, snapshot => {
+      if (snapshot.val() === true) {
+        update(playerRef, {
+          connected: true,
+          dropped: false,
+          lastSeen: Date.now(),
+        });
+      }
+    });
+
+    return unsubscribe;
+  }, [roomId, myPlayerId]);
 
   const joinedPlayers = useMemo(() => {
     return room?.players ? Object.keys(room.players).length : 0;
@@ -912,7 +887,13 @@ export default function Playground() {
         setRevealAllCards(false);
         navigation.navigate('Home');
       }
+
       if (room?.status === 'ended') return;
+
+      const activePlayerId = room?.activePlayer;
+      if (!activePlayerId) return;
+      const activePlayer = room?.players[activePlayerId];
+      if (activePlayer?.dropped) return;
 
       for (let i = cards.length - 1; i >= 0; i--) {
         const card = cards[i];
@@ -929,18 +910,13 @@ export default function Playground() {
             Alert.alert('Not your turn');
             return;
           }
-          if (cardSent) {
+          if (room?.cardSent) {
             console.log('[Release] One card already sent');
             return;
           }
 
-          await ReleaseOneMoreCard(
-            room,
-            roomId,
-            setCardSent,
-            myPlayerId,
-            cardDeck,
-          );
+          await ReleaseOneMoreCard(room, roomId, myPlayerId, cardDeck);
+          console.log('room?.cardSent', room?.cardSent);
           return;
         }
 
@@ -949,7 +925,7 @@ export default function Playground() {
             Alert.alert('Not your turn');
             return;
           }
-          if (cardSent) {
+          if (room?.cardSent) {
             console.log('[ReleasePrev] One card already sent');
             return;
           }
@@ -957,10 +933,10 @@ export default function Playground() {
           await ReleasePrevCard(
             room,
             roomId,
-            setCardSent,
-            setPrevCard,
+            // setPrevCard,
             myPlayerId,
           );
+          // setroom?.cardSent(true);
           return;
         }
 
@@ -974,17 +950,18 @@ export default function Playground() {
             Alert.alert('This is not your card');
             return;
           }
-          if (!cardSent) {
+          if (!room?.cardSent) {
             console.log('[first take a card from deck or previous ards');
             return;
           }
 
           await removeHighestCards(
             roomId,
-            setCardSent,
+            // setroom?.cardSent,
             card.meta.id,
             myPlayerId,
           );
+          // setroom?.cardSent(false);
           return;
         }
 
@@ -1039,7 +1016,7 @@ export default function Playground() {
     setShowModal(false);
     setGameEnded(false);
     setWaitingRoomModal(false);
-    setCardSent(false);
+    // setroom?.cardSent(false);
 
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
@@ -1080,7 +1057,10 @@ export default function Playground() {
             }
 
             const winner = getWinner(myPlayerId);
-            if (!winner) return;
+            if (!winner) {
+              console.log('no winner');
+              return;
+            }
 
             const endedByName = room.players[myPlayerId]?.userName;
 

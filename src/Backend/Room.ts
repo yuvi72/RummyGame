@@ -32,6 +32,8 @@ export type RoomData = {
 
   PreviousCard?: NetworkCard;
 
+  cardSent?:boolean;
+
   result?: {
     winners: string;
     reason: 'empty-hand' | 'manual-end';

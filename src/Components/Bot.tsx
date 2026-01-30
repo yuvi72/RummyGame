@@ -5,23 +5,30 @@ import { RoomData } from '../Backend/Room';
 import { NetworkCard } from '../Backend/useGameStarted';
 import { removeHighestCards } from '../services/RemoveCard';
 import { getRoomSnap } from '../services/db.service';
+import { ReleaseOneMoreCard } from '../services/ReleaseDeckCard';
+import { ReleasePrevCard } from '../services/ReleasePrevCard';
+import { Card, useDeck } from './cardTypes';
 
-export default async function Bot(
-  roomId: number,
-  setCardSent: React.Dispatch<React.SetStateAction<boolean>>,
-  playerId: playerId,
-) {
+export default async function Bot(roomId: number, playerId: playerId, deck:Card[]) {
+
   console.log('bot working for player >>>>>>>>> ', playerId);
 
   const roomSnap = await getRoomSnap(roomId);
   if (roomSnap === null) return;
   const map = roomSnap.players[playerId]?.handCards;
   const hand = map ? Object.values(map).filter(Boolean) : [];
-  // const hand = getHandForPlayer(room, playerId);
   if (hand.length === 0) return;
 
-  console.log('i want to print');
-  console.log('🚀 ~ Bot ~ hand:>>>>>>>>>>>>>>>>>>>>>>', hand);
+  const prevCard = roomSnap.PreviousCard;
+
+
+  const picking = hand.find(c => c.id === prevCard?.id);
+
+  if (picking) {
+    await ReleasePrevCard(roomSnap, roomId, playerId);
+  } else {
+    await ReleaseOneMoreCard(roomSnap, roomId, playerId,deck);
+  }
 
   const highest = Math.max(...hand.map(c => c.priority));
 
@@ -56,7 +63,10 @@ export default async function Bot(
 
   if (removableCards.length === 0) return;
 
-  await removeHighestCards(roomId, setCardSent, removableCards[0].id, playerId);
+  setTimeout(() => {
+    
+  }, 500);
+  await removeHighestCards(roomId, removableCards[0].id, playerId);
 }
 
 const styles = StyleSheet.create({});
