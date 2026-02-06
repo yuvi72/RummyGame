@@ -12,9 +12,6 @@ import { NetworkCard, useGameStarted } from '../Backend/useGameStarted';
 import { getDatabase, ref, update, set } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
 import WaitingModal from '../Modals/WaitingModal';
-import { removeHighestCards } from '../services/RemoveCard';
-import { ReleaseOneMoreCard } from '../services/ReleaseDeckCard';
-import { ReleasePrevCard } from '../services/ReleasePrevCard';
 import { getHandForPlayer } from '../Utility/getPlayerHands';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../navigators/types';
@@ -24,6 +21,8 @@ import useCardLayout from '../hooks/useCardLayout';
 import useCardAnimations from '../hooks/useCardAnimation';
 import PlaygroundScene from '../Components/PlaygroundScene';
 import useGameRoomSync from '../hooks/useGameRoomSync';
+import useGameActions from '../hooks/useGameActions';
+import useGameModals from '../hooks/useGameModals';
 
 export type CardData = {
   meta: CardMeta;
@@ -58,15 +57,9 @@ type NavigationProp = NativeStackNavigationProp<
 type PlaygroundRouteProp = RouteProp<RootStackParamList, 'Playground'>;
 
 export default function Playground() {
-  const [winningPlayer, setWinningPlayer] = useState<playerId>();
-
-  const [showModal, setShowModal] = useState(false);
-  const [WaitingRoomModal, setWaitingRoomModal] = useState(false);
-  const [rulesModal, setRulesModal] = useState(false);
   const [roomId, setRoomId] = useState(0);
   const [gameEnded, setGameEnded] = useState(false);
   const [myId, setMyId] = useState('');
-  const [showQuitModal, setShowQuitModal] = useState(false);
 
   const [revealAllCards, setRevealAllCards] = useState(false);
 
@@ -118,23 +111,6 @@ export default function Playground() {
     }
   }, [roomid, playerCount]);
 
-  useEffect(() => {
-    if (room?.status === 'waiting') {
-      setWaitingRoomModal(true);
-    }
-    if (room?.status === 'playing') {
-      setGameStarted(true);
-      setRulesModal(true);
-      setWaitingRoomModal(false);
-    } else if (room?.status !== 'ended') return;
-
-    const winners = room.result?.winners;
-    console.log('🚀 ~ Playground ~ winners:', winners);
-    if (!winners?.length) return;
-    setWinningPlayer(winners);
-    setShowModal(true);
-  }, [room?.status]);
-
   const { user } = useUser();
 
   const playersOpenedCards = useSharedValue(0);
@@ -147,6 +123,21 @@ export default function Playground() {
     myPlayerId,
     cardSize: { width: cardWidth, height: cardHeight },
   });
+
+  const {
+    waitingRoomVisible,
+    rulesVisible,
+    endGameVisible,
+    quitGameVisible,
+    winningPlayer,
+
+    closeRules,
+    openQuitGame,
+    closeQuitGame,
+    closeEndGame,
+    resetAllModals,
+    closeWaitingModal,
+  } = useGameModals({ room });
 
   let cards: CardData[] = useGameStarted(roomId, gameStarted, room?.players);
 
@@ -304,85 +295,24 @@ export default function Playground() {
     }
   }, [room, user]);
 
-  const getLogicalCard = (id: number) => logicalCards.find(c => c.id === id);
+  const { onTap } = useGameActions({
+    room,
+    roomId,
+    myPlayerId,
+    cards,
+    logicalCards,
+    cardDeck,
+    cardHitTest,
+    navigation,
+    gameEnded,
+    setGameStarted,
+    setRevealAllCards,
+  });
 
   const tapGesture = Gesture.Tap()
     .maxDuration(250)
     .runOnJS(true)
-    .onStart(async event => {
-      if (gameEnded && room?.status === 'ended') {
-        setGameStarted(false);
-        setRevealAllCards(false);
-        navigation.navigate('Home');
-      }
-
-      if (room?.status === 'ended') return;
-
-      const activePlayerId = room?.activePlayer;
-      if (!activePlayerId) return;
-      const activePlayer = room?.players[activePlayerId];
-      if (activePlayer?.dropped) return;
-
-      for (let i = cards.length - 1; i >= 0; i--) {
-        const card = cards[i];
-
-        if (!cardHitTest(event.x, event.y, card)) continue;
-
-        const logical = getLogicalCard(card.meta.id);
-        if (!logical) return;
-
-        if (!room || !myPlayerId) return;
-
-        if (logical.state === 'deck') {
-          if (room.activePlayer !== myPlayerId) {
-            Alert.alert('Not your turn');
-            return;
-          }
-          if (room?.cardSent) {
-            console.log('[Release] One card already sent');
-            return;
-          }
-
-          await ReleaseOneMoreCard(room, roomId, myPlayerId, cardDeck);
-          return;
-        }
-
-        if (logical.state === 'prevcard') {
-          if (room.activePlayer !== myPlayerId) {
-            Alert.alert('Not your turn');
-            return;
-          }
-          if (room?.cardSent) {
-            console.log('[ReleasePrev] One card already sent');
-            return;
-          }
-
-          await ReleasePrevCard(room, roomId, myPlayerId);
-          return;
-        }
-
-        if (logical.state === 'hand') {
-          if (room.activePlayer !== myPlayerId) {
-            Alert.alert('Not your turn');
-            return;
-          }
-
-          if (logical.owner !== myPlayerId) {
-            Alert.alert('This is not your card');
-            return;
-          }
-          if (!room?.cardSent) {
-            console.log('[first take a card from deck or previous ards');
-            return;
-          }
-
-          await removeHighestCards(roomId, card.meta.id, myPlayerId);
-          return;
-        }
-
-        return;
-      }
-    });
+    .onStart(e => onTap(e.x, e.y));
 
   const resetAllCards = () => {
     cards.forEach(card => {
@@ -399,12 +329,7 @@ export default function Playground() {
     hasDealtRef.current = false;
     resetAllCards();
 
-    setRevealAllCards(false);
-    setWinningPlayer(undefined);
-    setShowModal(false);
-    setGameEnded(false);
-    setWaitingRoomModal(false);
-
+    resetAllModals();
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
     setGameStarted(false);
@@ -412,7 +337,7 @@ export default function Playground() {
   }
 
   async function handleResult() {
-    setShowModal(false);
+    closeEndGame();
     playersOpenedCards.value = 0;
     console.log(revealAllCards);
     setRevealAllCards(true);
@@ -420,7 +345,7 @@ export default function Playground() {
     setGameEnded(true);
   }
   async function handleCancel() {
-    setWaitingRoomModal(false);
+    closeWaitingModal();
     if (!room?.players) return;
 
     playersOpenedCards.value = 0;
@@ -429,14 +354,14 @@ export default function Playground() {
   }
   return (
     <View style={{ width: width, height: height, backgroundColor: '#1e1e1e' }}>
-      {showQuitModal && (
+      {quitGameVisible && (
         <EndModal
-          visible={showQuitModal}
+          visible={quitGameVisible}
           heading="Quit Game"
           message="Are you sure you want to end the game?"
           button1="Cancel"
           button2="Quit"
-          onClose={() => setShowQuitModal(false)}
+          onClose={closeQuitGame}
           onProceed={async () => {
             if (!room || !myPlayerId) {
               console.log('room or player id does not exist');
@@ -462,15 +387,15 @@ export default function Playground() {
               },
             });
 
-            setShowQuitModal(false);
+            closeQuitGame();
           }}
         />
       )}
       {winningPlayer && (
         <EndModal
-          visible={showModal}
+          visible={endGameVisible}
           player={winningPlayer}
-          onClose={() => handleResult()}
+          onClose={handleResult}
           onProceed={() => newGame()}
           heading={'Game Ended'}
           message={
@@ -483,13 +408,13 @@ export default function Playground() {
         />
       )}
 
-      {rulesModal && (
-        <RulesModal visible={rulesModal} onClose={() => setRulesModal(false)} />
+      {rulesVisible && (
+        <RulesModal visible={rulesVisible} onClose={closeRules} />
       )}
 
       {!gameStarted ? (
         <WaitingModal
-          visible={WaitingRoomModal}
+          visible={waitingRoomVisible}
           onClose={handleCancel}
           heading={'Join Room'}
           button1="Cancel"
@@ -515,7 +440,7 @@ export default function Playground() {
           tapGesture={tapGesture}
           showEndButton={gameStarted}
           disableEndButton={room?.activePlayer !== myId}
-          onEndGame={() => setShowQuitModal(true)}
+          onEndGame={openQuitGame}
         />
       )}
     </View>
