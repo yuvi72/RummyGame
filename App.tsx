@@ -1,19 +1,22 @@
 import React from 'react';
 import { ActivityIndicator, View, StyleSheet, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator, NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 
 // Your Context
 // import { UserProvider, useUser } from './context/UserContext';
 
 // Your Screens
-import Signup from './src/Components/Signup';
-import Login from './src/Components/Login';
-import Playground from './src/Components/Playground';
+import Signup from './src/Authentication/Signup';
+import Login from './src/Authentication/Login';
+import Playground from './src/Screens/Playground';
 import { UserProvider, useUser } from './src/context/UserContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { RootStackParamList } from './src/navigators/types';
-import Home from './src/Components/Home';
+import Home from './src/Screens/Home';
 
 const Stack = createNativeStackNavigator();
 
@@ -45,7 +48,7 @@ const RootNavigator = () => {
   }
 
   return (
-      <NavigationContainer>
+    <NavigationContainer>
       {user ? <GameStack /> : <AuthStack />}
     </NavigationContainer>
   );
@@ -53,7 +56,7 @@ const RootNavigator = () => {
 
 function App() {
   return (
-     <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <UserProvider>
         <RootNavigator />
       </UserProvider>

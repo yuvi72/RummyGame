@@ -1,8 +1,8 @@
 import { makeMutable } from 'react-native-reanimated';
-import { CardState, useDeck } from '../Components/cardTypes';
+import { CardState, useDeck } from '../constants/cardTypes';
 import { useWindowDimensions } from 'react-native';
 import { useEffect, useMemo } from 'react';
-import { CardData } from '../Components/Playground';
+import { CardData } from '../Screens/Playground';
 import { database } from '../context/Firebase';
 import { getDatabase, onValue, ref } from '@react-native-firebase/database';
 import { Player } from './Room';

@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 import React from 'react';
-import {  playerId } from '../Components/Playground';
+import { playerId } from '../Screens/Playground';
 import { RoomData } from '../Backend/Room';
 import { NetworkCard } from '../Backend/useGameStarted';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
@@ -9,34 +9,25 @@ import { getRoomSnap } from './db.service';
 
 export async function removeHighestCards(
   roomId: number,
-  // setCardSent: React.Dispatch<React.SetStateAction<boolean>>,
   cardId: number,
   player: playerId,
 ) {
-
   const db = getDatabase(getApp());
   const room = await getRoomSnap(roomId);
-  // setCardSent(false);
 
   if (!room || !room.activePlayer) {
     console.log('room not ready');
-    // setCardSent(true);
     return;
   }
   if (room?.status === 'ended') {
-    // setCardSent(true);
     return;
   }
 
- const handMap = room.players[player]?.handCards;
-if (!handMap || !handMap[cardId]) {
-  Alert.alert('Invalid Move', 'This card does not belong to you');
-  // setCardSent(true);
-  return;
-}
-
-
-
+  const handMap = room.players[player]?.handCards;
+  if (!handMap || !handMap[cardId]) {
+    Alert.alert('Invalid Move', 'This card does not belong to you');
+    return;
+  }
 
   const handCards = Object.values(handMap).filter(Boolean);
 
@@ -47,13 +38,11 @@ if (!handMap || !handMap[cardId]) {
 
   const clickedPriority = handMap[cardId]?.priority;
   if (clickedPriority == null) {
-    // setCardSent(true);
     return;
   }
 
   const samePriority = handCards.filter(c => c.priority === clickedPriority);
   if (samePriority.length === 0) {
-    // setCardSent(true);
     return;
   }
 
@@ -64,7 +53,6 @@ if (!handMap || !handMap[cardId]) {
       'Invalid Move',
       'You cannot send the card you just picked from previous.',
     );
-    // setCardSent(true);
     return;
   }
 
@@ -76,7 +64,6 @@ if (!handMap || !handMap[cardId]) {
 
     if (availableToSend.length === 0) {
       Alert.alert('Invalid Move', 'No valid cards to send.');
-      // setCardSent(true);
       return;
     }
 
@@ -102,7 +89,6 @@ if (!handMap || !handMap[cardId]) {
     lock.blockedPriority === handMap[cardId]?.priority
   ) {
     Alert.alert('Invalid Move', 'You cannot send this priority level yet.');
-    // setCardSent(true);
     return;
   }
 
@@ -160,7 +146,7 @@ if (!handMap || !handMap[cardId]) {
     updates.activePlayer =
       players[(players.indexOf(player) + 1) % players.length];
 
-    updates.cardSent= false;
+    updates.cardSent = false;
 
     updates.turnNumber = currentTurn + 1;
   }

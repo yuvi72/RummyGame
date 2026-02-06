@@ -2,22 +2,18 @@ import { StyleSheet, Text, View } from 'react-native';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
 import { RoomData } from '../Backend/Room';
-import {  Card, useDeck } from '../Components/cardTypes';
+import { Card, useDeck } from '../constants/cardTypes';
 import { getHandForPlayer } from '../Utility/getPlayerHands';
 import { getNextHandIndex } from '../Utility/getNextHandIndex';
 
 export async function ReleaseOneMoreCard(
   room: RoomData,
   roomId: number,
-  // setCardSent: React.Dispatch<React.SetStateAction<boolean>>,
   myPlayerId: string,
   cardDeck: Card[],
 ) {
-      // const cardDeck = useDeck();
+  // const cardDeck = useDeck();
   const db = getDatabase(getApp());
-  
-
-  // setCardSent(true);
 
   if (!room || !room.deck?.order || !room.activePlayer) {
     console.log('[Release] Room not ready');
@@ -57,7 +53,7 @@ export async function ReleaseOneMoreCard(
     deck: {
       order: room.deck.order.slice(1),
     },
-    cardSent : true,
+    cardSent: true,
     turnNumber: (room.turnNumber ?? 0) + 1,
   };
 

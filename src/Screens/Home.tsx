@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import React, { useState } from 'react';
-import { GameButton } from './GameButton';
-import CreateGameRoomModal from './CreateGameRoomModal';
-import JoinGameRoomModal from './JoinGameRoomModal';
-import WaitingModal from './WaitingModal';
+import { GameButton } from '../Utility/GameButton';
+import CreateGameRoomModal from '../Modals/CreateGameRoomModal';
+import JoinGameRoomModal from '../Modals/JoinGameRoomModal';
 import { useUser } from '../context/UserContext';
 import { createRoom, JoinRoom } from '../Backend/Room';
 import { useNavigation } from '@react-navigation/native';
@@ -39,14 +38,15 @@ export default function Home() {
       const result = await JoinRoom(roomId, user.uid, user.username);
 
       if (result.gameStart) {
-        setJoinRoomModal(()=> false);
-        setPlayersCount(()=> result.playerCount);
-        navigation.navigate('Playground',{roomid:roomId, playerCount:result.playerCount});
+        setJoinRoomModal(() => false);
+        setPlayersCount(() => result.playerCount);
+        navigation.navigate('Playground', {
+          roomid: roomId,
+          playerCount: result.playerCount,
+        });
       }
     }
   }
-
-
 
   return (
     <>
@@ -66,13 +66,13 @@ export default function Home() {
         <JoinGameRoomModal
           visible={JoinRoomModal}
           onClose={() => setJoinRoomModal(false)}
-        onProceed={roomId => joinRoomFunction(roomId)}
+          onProceed={roomId => joinRoomFunction(roomId)}
           heading={'Join Room'}
           button1="Cancel"
           button2="Join"
         />
       )}
-    
+
       <View
         style={{
           flex: 1,

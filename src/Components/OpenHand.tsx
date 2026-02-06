@@ -10,7 +10,7 @@ import {
 import React, { useState } from 'react';
 import { Canvas, useImage } from '@shopify/react-native-skia'; // 1. Import Canvas
 import { useSharedValue } from 'react-native-reanimated';
-import { CardData } from './Playground';
+import { CardData } from '../Screens/Playground';
 import Card from './Card';
 
 type OpenHandProps = {
@@ -78,8 +78,6 @@ export default function OpenHand({
                     styles.cardWrapper,
                     { width: cardWidth, height: cardHeight }, // Enforce sizee
                     isSelected && styles.selectedWrapper,
-                    
-
                   ]}
                 >
                   <Canvas style={{ flex: 1, zIndex: 2000 }}>

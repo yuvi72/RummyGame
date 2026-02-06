@@ -3,10 +3,10 @@ import React from 'react';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
 import { RoomData } from '../Backend/Room';
-import { Card } from '../Components/cardTypes';
+import { Card } from '../constants/cardTypes';
 import { getHandForPlayer } from '../Utility/getPlayerHands';
 import { getNextHandIndex } from '../Utility/getNextHandIndex';
-import { CardData } from '../Components/Playground';
+import { CardData } from '../Screens/Playground';
 
 export async function ReleasePrevCard(
   room: RoomData,

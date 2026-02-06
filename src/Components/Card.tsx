@@ -12,7 +12,7 @@ import {
   useDerivedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { CardState } from './cardTypes';
+import { CardState } from '../constants/cardTypes';
 
 type CardProps = {
   x: SharedValue<number>;
