@@ -13,7 +13,7 @@ import { GameButton } from '../Utility/GameButton';
 import CreateGameRoomModal from '../Modals/CreateGameRoomModal';
 import JoinGameRoomModal from '../Modals/JoinGameRoomModal';
 import { useUser } from '../context/UserContext';
-import { createRoom, JoinRoom } from '../Backend/Room';
+import { createRoom, JoinRoom, JoinRoomBot } from '../Backend/Room';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigators/types';
@@ -68,9 +68,54 @@ export default function Home() {
       }
     }
   }
+  // async function singlePlayerFunction() {
+  //   console.log("hi single");
+  //   const roomid = Date.now();
+  //   setPlayersCount(2);
+  //   setRoomId(roomid);
+  //   if (user?.uid && roomid) {
+  //     const created = await createRoom(user.uid, roomId, playersCount);
+  //     if (created) {
+  //       setCreateRoomModal(false);
+  //       joinRoomFunction(roomId);
+  //       joinRoomFunction(roomId, true);
+  //     }
+  //   }
+  // }
 
-  async function joinRoomFunction(roomId: number) {
+  async function singlePlayerFunction() {
+  if (!user?.uid) return;
+
+  const userHash = user.uid.split('').reduce((acc:number, char:string) => acc + char.charCodeAt(0), 0);
+  
+  const uniqueRoomId = parseInt(`${userHash}${Math.floor(Math.random() * 100)}${Date.now().toString().slice(-3)}`);
+
+  const totalPlayers = 2;
+
+  const created = await createRoom(user.uid, uniqueRoomId, totalPlayers);
+  
+  if (created) {
+    setRoomId(uniqueRoomId);
+    setPlayersCount(totalPlayers);
+    await joinRoomFunction(uniqueRoomId);
+    await joinRoomFunction(uniqueRoomId, true);
+  }
+}
+
+  async function joinRoomFunction(roomId: number, isBot?: boolean) {
     setRoomId(roomId);
+    if (user?.uid && isBot) {
+      const result = await JoinRoomBot(roomId);
+
+      if (result.gameStart) {
+        setJoinRoomModal(() => false);
+        setPlayersCount(() => result.playerCount);
+        navigation.navigate('Playground', {
+          roomid: roomId,
+          playerCount: 2,
+        });
+      }
+    }
     if (user?.uid) {
       const result = await JoinRoom(roomId, user.uid, user.username);
 
@@ -166,9 +211,7 @@ export default function Home() {
             <View style={styles.buttonWrapper}>
               <GameButton
                 title="Single Player"
-                onPress={() => {
-                  console.log('Single Player Clicked');
-                }}
+                onPress={singlePlayerFunction}
               />
             </View>
           </Animated.View>
