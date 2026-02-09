@@ -24,7 +24,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const navigation = useNavigation<NavigationProp>();
-  const { setUser } = useUser(); // Get the setter from context
+  const {  setUser } = useUser(); 
   
 
   const handleLogin1 = async () => {
@@ -38,21 +38,34 @@ export default function Login() {
       return;
     }
 
-    const user = await handleLogin(email, password);
-
-    if (!user) {
-        Snackbar.show({
-        text: 'Invalid Credentials ',
-        duration: 2000,
-        textColor:'white',
-        backgroundColor:'rgba(156, 25, 25, 1)'
-      });
+    try {
+      const loggedInUser = await handleLogin(email, password);
+  
+      if (!loggedInUser) {
+          Snackbar.show({
+          text: 'Invalid Credentials ',
+          duration: 2000,
+          textColor:'white',
+          backgroundColor:'rgba(156, 25, 25, 1)'
+        });
+        
+        return;
+      }
+       setUser(loggedInUser)
+      console.log("🚀 ~ handleLogin1 ~ user : ", loggedInUser)
+  
+      // if(user){
+      //   navigation.navigate('Home')
+  
+      // }
+    } catch (error) {
+      console.log("🚀 ~ handleLogin1 ~ error:", error)
       
-      return;
     }
-    setUser(user)
-    navigation.navigate('Home')
+    
   };
+
+  
 
   return (
     <View style={styles.container}>

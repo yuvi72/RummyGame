@@ -91,7 +91,7 @@ export default function Signup() {
         backgroundColor: '#16A34A',
       });
 
-      navigation.navigate('Playground');
+      navigation.navigate('Home');
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Something went wrong';

@@ -55,10 +55,15 @@ export const handleLogin = async (email: string, password: string) => {
 
     if (userDoc.exists) {
       const userData = userDoc.data();
-      console.log("🚀 ~ handleLogin ~ userData:", userData)
-      console.log('Welcome back, ' + userData?.username);
+      // console.log("🚀 ~ handleLogin ~ userData:", userData)
+      // console.log('Welcome back, ' + userData?.username);
 
-      return userData;
+      const finalUser = {
+        uid:uid,
+        ...userData
+      };
+      console.log(`welcome back ${finalUser.username} ji`);
+      return finalUser;
     }
   } catch (error) {
      Snackbar.show({

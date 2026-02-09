@@ -4,7 +4,6 @@ import {
   View,
   ImageBackground,
   StatusBar,
-  SafeAreaView,
   Dimensions,
   Animated,
 } from 'react-native';
@@ -39,7 +38,8 @@ export default function Home() {
   const slideAnim = useRef(new Animated.Value(50)).current;
 
   const navigation = useNavigation<NavigationProp>();
-  const { user } = useUser();
+  const { user, loading } = useUser();
+  // console.log("🚀 ~ Home ~ user:>>>>>>>>>>>> ", user)
 
   // Run animation on mount
   useEffect(() => {
@@ -60,6 +60,8 @@ export default function Home() {
   async function createRoomFunction(roomId: number, totalPlayers: number) {
     setPlayersCount(totalPlayers);
     setRoomId(roomId);
+    // console.log("🚀 ~ createRoomFunction ~ user?.uid:", user?.uid)
+    // console.log("🚀 ~ createRoomFunction ~ roomId:", roomId)
     if (user?.uid && roomId) {
       const created = await createRoom(user.uid, roomId, totalPlayers);
       if (created) {
@@ -67,7 +69,10 @@ export default function Home() {
         joinRoomFunction(roomId);
       }
     }
+
   }
+
+  // console.log(user);
   // async function singlePlayerFunction() {
   //   console.log("hi single");
   //   const roomid = Date.now();
@@ -129,6 +134,7 @@ export default function Home() {
       }
     }
   }
+
 
   return (
     <ImageBackground
