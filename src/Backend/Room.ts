@@ -3,6 +3,7 @@ import { database } from '../context/Firebase';
 import { getRoomSnap, UpdateRoomData } from '../services/db.service';
 import { NetworkCard } from './useGameStarted';
 import { Alert } from 'react-native';
+import Snackbar from 'react-native-snackbar';
 
 export type TurnLock = {
   id: number;
@@ -32,7 +33,7 @@ export type RoomData = {
 
   PreviousCard?: NetworkCard;
 
-  cardSent?:boolean;
+  cardSent?: boolean;
 
   result?: {
     winners: string;
@@ -74,6 +75,18 @@ export async function createRoom(
   };
 
   try {
+    const roomData = await getRoomSnap(roomId);
+
+    if (roomData !== null) {
+      // Alert.alert('');
+      Snackbar.show({
+        text: 'Room already exist',
+        duration: 2000,
+        textColor:'white',
+        backgroundColor:'rgba(156, 25, 25, 1)'
+      });
+      return false;
+    }
     await UpdateRoomData(roomId, roomObj);
     return true;
   } catch (error) {
@@ -93,7 +106,13 @@ export const JoinRoom = async (
   const roomData = await getRoomSnap(roomId);
 
   if (roomData === null) {
-    console.error('Room does not exist');
+    // console.error('Room does not exist');
+     Snackbar.show({
+        text: 'Room does not exist',
+        duration: 2000,
+        textColor:'white',
+        backgroundColor:'rgba(156, 25, 25, 1)'
+      });
     return {
       gameStart: false,
       playerCount: 0,
@@ -133,11 +152,8 @@ export const JoinRoom = async (
     },
   };
 
-  // 4️⃣ Determine new room status
   const isNowFull = Object.keys(updatedPlayers).length === roomData.playerCount;
   const newStatus = isNowFull ? 'playing' : roomData.status;
-
-  // 5️⃣ Atomic update
 
   const roomRef = ref(db, `room/${roomId}`);
 

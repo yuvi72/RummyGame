@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../navigators/types';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { handleSignUp } from '../database/UserServices';
+import Snackbar from 'react-native-snackbar';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'SignUp'>;
 
@@ -23,7 +24,13 @@ export default function Signup() {
 
   const handleSignup1 = async () => {
     if (!username || !email || !password) {
-      return Alert.alert('Error', 'All fields are required');
+      Snackbar.show({
+        text: 'All fields are required ',
+        duration: 2000,
+        textColor: 'white',
+        backgroundColor: 'rgba(156, 25, 25, 1)',
+      });
+      return;
     }
 
     // ------ Added Validations (No logic changed) --------
@@ -32,27 +39,36 @@ export default function Signup() {
     const trimmedPass = password.trim();
 
     if (trimmedUsername.length < 2) {
-      return Alert.alert(
-        'Validation Error',
-        'User name must be at least 2 characters.',
-      );
+      Snackbar.show({
+        text: 'User name must be at least 2 characters',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
     }
-
-    
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(trimmedEmail)) {
-      return Alert.alert(
-        'Validation Error',
-        'Please enter a valid email address.',
-      );
+      Snackbar.show({
+        text: 'Please enter a valid email address',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+
+      return;
     }
 
     if (trimmedPass.length < 6) {
-      return Alert.alert(
-        'Validation Error',
-        'Password must be at least 6 characters long.',
-      );
+      Snackbar.show({
+        text: 'Password must be at least 6 characters long',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+
+      return;
     }
     // ----------------------------------------------------
 
@@ -67,12 +83,25 @@ export default function Signup() {
         return;
       }
 
-      Alert.alert('Success', 'User Registered Successfully');
+      // Alert.alert('Success', 'User Registered Successfully');
+      Snackbar.show({
+        text: 'User Registered Successfully',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#16A34A',
+      });
+
       navigation.navigate('Playground');
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Something went wrong';
-      Alert.alert('Error', message);
+      Snackbar.show({
+        text: message,
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#DC2626',
+      });
+      // Alert.alert('Error', message);
       console.error('❌ handleSignup error:', err);
     }
   };
@@ -93,7 +122,6 @@ export default function Signup() {
             onChangeText={setUsername}
             style={styles.input}
           />
-
 
           <Text style={styles.label}>Email</Text>
           <TextInput
@@ -131,7 +159,6 @@ export default function Signup() {
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   container: {

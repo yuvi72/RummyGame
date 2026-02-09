@@ -1,5 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native';
-import React, { useState } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  ImageBackground,
+  StatusBar,
+  SafeAreaView,
+  Dimensions,
+  Animated,
+} from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
 import { GameButton } from '../Utility/GameButton';
 import CreateGameRoomModal from '../Modals/CreateGameRoomModal';
 import JoinGameRoomModal from '../Modals/JoinGameRoomModal';
@@ -8,23 +17,50 @@ import { createRoom, JoinRoom } from '../Backend/Room';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigators/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
+
+const { width } = Dimensions.get('window');
+
+const BG_IMAGE = {
+  uri: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=2070&auto=format&fit=crop',
+};
 
 export default function Home() {
   const [CreateRoomModal, setCreateRoomModal] = useState(false);
   const [JoinRoomModal, setJoinRoomModal] = useState(false);
   const [playersCount, setPlayersCount] = useState(0);
   const [roomId, setRoomId] = useState(0);
+  const insets = useSafeAreaInsets();
+
+  // Animation Value
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(50)).current;
 
   const navigation = useNavigation<NavigationProp>();
-
   const { user } = useUser();
+
+  // Run animation on mount
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   async function createRoomFunction(roomId: number, totalPlayers: number) {
     setPlayersCount(totalPlayers);
     setRoomId(roomId);
-    if (user?.uid) {
+    if (user?.uid && roomId) {
       const created = await createRoom(user.uid, roomId, totalPlayers);
       if (created) {
         setCreateRoomModal(false);
@@ -32,6 +68,7 @@ export default function Home() {
       }
     }
   }
+
   async function joinRoomFunction(roomId: number) {
     setRoomId(roomId);
     if (user?.uid) {
@@ -49,59 +86,163 @@ export default function Home() {
   }
 
   return (
-    <>
-      {CreateRoomModal && (
-        <CreateGameRoomModal
-          visible={CreateRoomModal}
-          onClose={() => setCreateRoomModal(false)}
-          onProceed={(roomId, totalPlayers) =>
-            createRoomFunction(roomId, totalPlayers)
-          }
-          heading={'Create Room'}
-          button1="Cancel"
-          button2="Create"
-        />
-      )}
-      {JoinRoomModal && (
-        <JoinGameRoomModal
-          visible={JoinRoomModal}
-          onClose={() => setJoinRoomModal(false)}
-          onProceed={roomId => joinRoomFunction(roomId)}
-          heading={'Join Room'}
-          button1="Cancel"
-          button2="Join"
-        />
-      )}
-
+    <ImageBackground
+      source={BG_IMAGE}
+      style={styles.backgroundImage}
+      blurRadius={3}
+      resizeMode="cover"
+    >
+      <StatusBar barStyle="light-content" />
       <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          alignItems: 'center',
-          borderColor: '#22c55e',
-          borderWidth: 2,
-        }}
+        style={[
+          styles.container,
+          {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingRight: insets.right,
+            paddingLeft: insets.left,
+          },
+        ]}
       >
-        <View style={{ gap: 10 }}>
-          <GameButton
-            title="Join Room"
-            onPress={async () => {
-              console.log(JoinRoomModal);
-              setJoinRoomModal(true);
-            }}
+        {CreateRoomModal && (
+          <CreateGameRoomModal
+            visible={CreateRoomModal}
+            onClose={() => setCreateRoomModal(false)}
+            onProceed={(roomId, totalPlayers) =>
+              createRoomFunction(roomId, totalPlayers)
+            }
+            heading={'Create Room'}
+            button1="Cancel"
+            button2="Create"
           />
+        )}
+        {JoinRoomModal && (
+          <JoinGameRoomModal
+            visible={JoinRoomModal}
+            onClose={() => setJoinRoomModal(false)}
+            onProceed={roomId => joinRoomFunction(roomId)}
+            heading={'Join Room'}
+            button1="Cancel"
+            button2="Join"
+          />
+        )}
 
-          <GameButton
-            title="Create Room"
-            onPress={() => {
-              console.log(CreateRoomModal);
-              setCreateRoomModal(true);
-            }}
-          />
+        <View style={styles.header}>
+          <Text style={styles.welcomeText}>
+            Welcome back,{' '}
+            <Text style={styles.username}>{user?.username || 'Player'}</Text>
+          </Text>
+        </View>
+
+        <View style={styles.contentContainer}>
+          <View style={styles.logoContainer}>
+            <Text style={styles.gameTitle}>RummyGame</Text>
+            <Text style={styles.gameSubtitle}>Ready to play?</Text>
+          </View>
+
+          <Animated.View
+            style={[
+              styles.menuContainer,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
+            <View style={styles.buttonWrapper}>
+              <GameButton
+                title="Join Room"
+                onPress={() => setJoinRoomModal(true)}
+              />
+            </View>
+
+            <View style={styles.buttonWrapper}>
+              <GameButton
+                title="Create Room"
+                onPress={() => setCreateRoomModal(true)}
+              />
+            </View>
+
+            <View style={styles.buttonWrapper}>
+              <GameButton
+                title="Single Player"
+                onPress={() => {
+                  console.log('Single Player Clicked');
+                }}
+              />
+            </View>
+          </Animated.View>
         </View>
       </View>
-    </>
+    </ImageBackground>
   );
 }
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  backgroundImage: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#1a1a2e',
+  },
+  container: {
+    flex: 1,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+  },
+  welcomeText: {
+    color: '#e0e0e0',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  username: {
+    color: '#4ade80',
+    fontWeight: 'bold',
+  },
+  contentContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  logoContainer: {
+    marginBottom: 60,
+    alignItems: 'center',
+  },
+  gameTitle: {
+    fontSize: 45,
+    fontWeight: '900',
+    color: '#ffffff',
+    letterSpacing: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: -1, height: 1 },
+    textShadowRadius: 10,
+    textAlign: 'center',
+  },
+  gameSubtitle: {
+    fontSize: 18,
+    color: '#a0a0b0',
+    marginTop: 5,
+    letterSpacing: 1,
+  },
+  menuContainer: {
+    width: '100%',
+    maxWidth: 350,
+    gap: 20,
+    alignItems: 'center',
+  },
+  buttonWrapper: {
+    width: '100%',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4.65,
+    elevation: 8,
+  },
+});

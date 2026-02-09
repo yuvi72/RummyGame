@@ -14,6 +14,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigators/types';
 import { handleLogin } from '../database/UserServices';
 import { useUser } from '../context/UserContext';
+import Snackbar from 'react-native-snackbar';
 
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Login'>;
@@ -28,14 +29,25 @@ export default function Login() {
 
   const handleLogin1 = async () => {
     if (!email || !password) {
-      Alert.alert('error', 'Please enter email and password');
+      Snackbar.show({
+        text: 'Please enter email and password',
+        duration: 2000,
+        textColor:'white',
+        backgroundColor:'rgba(156, 25, 25, 1)'
+      });
       return;
     }
 
     const user = await handleLogin(email, password);
 
     if (!user) {
-      Alert.alert('Error', 'Invalid Credentials');
+        Snackbar.show({
+        text: 'Invalid Credentials ',
+        duration: 2000,
+        textColor:'white',
+        backgroundColor:'rgba(156, 25, 25, 1)'
+      });
+      
       return;
     }
     setUser(user)

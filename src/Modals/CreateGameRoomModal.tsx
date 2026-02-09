@@ -5,6 +5,8 @@ import {
   Text,
   TextInput,
   View,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import React, { useState } from 'react';
 import { Dropdown } from 'react-native-element-dropdown';
@@ -36,6 +38,7 @@ export default function CreateGameRoomModal({
 }: CreateGameModalProps) {
   const [roomId, setRoomId] = useState(0);
   const [playersCount, setPlayersCount] = useState(2);
+  const [isFocus, setIsFocus] = useState(false);
 
   const MIN_ROOM_ID = 1;
   const MAX_ROOM_ID = 999999;
@@ -43,59 +46,72 @@ export default function CreateGameRoomModal({
   return (
     <Modal transparent visible={visible} animationType="fade">
       <View style={styles.overlay}>
-        <View style={styles.modal}>
-          <Text style={styles.title}>{heading}</Text>
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardView}
+        >
+          <View style={styles.modal}>
+            <View style={styles.headerBar} />
+            <Text style={styles.title}>{heading}</Text>
 
-          <TextInput
-            value={roomId ? roomId.toString() : ''}
-            keyboardType="numeric"
-            placeholder="Enter Room ID"
-            placeholderTextColor="#9ca3af"
-            style={styles.input}
-            onChangeText={text => {
-              const numeric = text.replace(/[^0-9]/g, '');
+            <Text style={styles.label}>Room ID</Text>
+            <TextInput
+              value={roomId ? roomId.toString() : ''}
+              keyboardType="numeric"
+              placeholder="Ex: 1234"
+              placeholderTextColor="#52525b"
+              style={[styles.input, isFocus && styles.inputFocus]}
+              onFocus={() => setIsFocus(true)}
+              onBlur={() => setIsFocus(false)}
+              onChangeText={text => {
+                const numeric = text.replace(/[^0-9]/g, '');
+                if (numeric === '') {
+                  setRoomId(0);
+                  return;
+                }
+                let value = parseInt(numeric, 10);
+                if (value < MIN_ROOM_ID) value = MIN_ROOM_ID;
+                if (value > MAX_ROOM_ID) value = MAX_ROOM_ID;
+                setRoomId(value);
+              }}
+            />
 
-              if (numeric === '') {
-                setRoomId(0);
-                return;
-              }
+            <Text style={styles.label}>Max Players</Text>
+            <Dropdown
+              style={styles.dropdown}
+              placeholderStyle={styles.placeholder}
+              selectedTextStyle={styles.selectedText}
+              inputSearchStyle={styles.inputSearchStyle}
+              iconStyle={styles.icon}
+              containerStyle={styles.dropdownContainer} // Styles the popup menu
+              itemTextStyle={styles.itemText} // Styles the text inside popup
+              activeColor="#27272a" // Hover color in popup
+              data={data}
+              maxHeight={250}
+              value={playersCount}
+              labelField="label"
+              valueField="value"
+              placeholder="Select Players"
+              onChange={item => setPlayersCount(item.value)}
+            />
 
-              let value = parseInt(numeric, 10);
+            <View style={styles.actions}>
+              <Pressable 
+                style={({pressed}) => [styles.cancelBtn, pressed && {opacity: 0.7}]} 
+                onPress={onClose}
+              >
+                <Text style={styles.cancelText}>{button1}</Text>
+              </Pressable>
 
-              if (value < MIN_ROOM_ID) value = MIN_ROOM_ID;
-              if (value > MAX_ROOM_ID) value = MAX_ROOM_ID;
-
-              setRoomId(value);
-            }}
-          />
-
-          <Dropdown
-            style={styles.dropdown}
-            placeholderStyle={styles.placeholder}
-            selectedTextStyle={styles.selectedText}
-            iconStyle={styles.icon}
-            data={data}
-            maxHeight={250}
-            value={playersCount}
-            labelField="label"
-            valueField="value"
-            placeholder="Select Players"
-            onChange={item => setPlayersCount(item.value)}
-          />
-
-          <View style={styles.actions}>
-            <Pressable style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelText}>{button1}</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.primaryBtn}
-              onPress={() => onProceed(roomId, playersCount)}
-            >
-              <Text style={styles.primaryText}>{button2}</Text>
-            </Pressable>
+              <Pressable
+                style={({pressed}) => [styles.primaryBtn, pressed && {opacity: 0.9, transform: [{scale: 0.98}]}]}
+                onPress={() => onProceed(roomId, playersCount)}
+              >
+                <Text style={styles.primaryText}>{button2}</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -104,93 +120,142 @@ export default function CreateGameRoomModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.85)', // Darker overlay for focus
     justifyContent: 'center',
     alignItems: 'center',
   },
-
+  keyboardView: {
+    width: '100%',
+    alignItems: 'center',
+  },
   modal: {
     width: '85%',
     maxWidth: 360,
-    backgroundColor: '#18181b', // dark surface
-    borderRadius: 14,
-    padding: 20,
+    backgroundColor: '#18181b', 
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#3f3f46',
+    shadowColor: '#4ade80', // Green glow hint
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 10,
+    alignItems: 'center',
+  },
+  headerBar: {
+    width: 40,
+    height: 4,
+    backgroundColor: '#3f3f46',
+    borderRadius: 2,
+    marginBottom: 20,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#ffffff',
+    marginBottom: 24,
+    textAlign: 'center',
+    letterSpacing: 1,
+  },
+  label: {
+    alignSelf: 'flex-start',
+    color: '#a1a1aa',
+    fontSize: 12,
+    marginBottom: 6,
+    marginLeft: 4,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  input: {
+    width: '100%',
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#09090b', // Deep inset
+    color: '#f4f4f5',
+    paddingHorizontal: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#27272a',
+    fontSize: 16,
+  },
+  inputFocus: {
+    borderColor: '#4ade80', // Green border on focus
+  },
+  dropdown: {
+    width: '100%',
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#09090b',
+    paddingHorizontal: 16,
+    marginBottom: 30,
     borderWidth: 1,
     borderColor: '#27272a',
   },
-
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#f4f4f5',
-    marginBottom: 18,
-    textAlign: 'center',
-    letterSpacing: 0.4,
-  },
-
-  input: {
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
-    color: '#f4f4f5',
-    paddingHorizontal: 12,
-    marginBottom: 14,
-    borderWidth: 1,
+  // Dropdown Popup Styling
+  dropdownContainer: {
+    backgroundColor: '#18181b',
     borderColor: '#3f3f46',
+    borderRadius: 12,
   },
-
-  dropdown: {
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: '#27272a',
-    paddingHorizontal: 12,
-    marginBottom: 22,
-    borderWidth: 1,
-    borderColor: '#3f3f46',
+  itemText: {
+    color: '#f4f4f5',
   },
-
+  inputSearchStyle: {
+    height: 40,
+    fontSize: 16,
+  },
   placeholder: {
-    color: '#a1a1aa',
-    fontSize: 15,
+    color: '#52525b',
+    fontSize: 16,
   },
-
   selectedText: {
     color: '#f4f4f5',
-    fontSize: 15,
+    fontSize: 16,
+    fontWeight: '500',
   },
-
   icon: {
     width: 20,
     height: 20,
-    tintColor: '#a1a1aa',
+    tintColor: '#4ade80',
   },
-
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    width: '100%',
+    gap: 12,
   },
-
   cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#3f3f46',
   },
-
   cancelText: {
-    color: '#a1a1aa',
-    fontSize: 15,
+    color: '#d4d4d8',
+    fontSize: 16,
+    fontWeight: '600',
   },
-
   primaryBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    backgroundColor: '#22c55e',
-    borderRadius: 8,
+    flex: 1,
+    paddingVertical: 14,
+    backgroundColor: '#4ade80', // Vibrant Green
+    borderRadius: 14,
+    alignItems: 'center',
+    shadowColor: "#4ade80",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
-
   primaryText: {
     color: '#052e16',
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
