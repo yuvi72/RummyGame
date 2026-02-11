@@ -1,27 +1,31 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+// import useNewGame from '../hooks/useNewGame';
 
 type EndModalProps = {
   visible: boolean;
-  player?: string | null; 
+  player?: string | null;
   onClose: () => void;
-  onProceed: () => void; 
+  onProceed: () => void;
+  mainMenu?:()=>void;
   heading: string;
   message: string;
   button1: string;
   button2: string;
+  button3?: string;
 };
 
 export default function EndModal({
   visible,
   onClose,
   onProceed,
+  mainMenu,
   heading,
   message,
   button1,
   button2,
-}: 
-EndModalProps) {
+  button3,
+}: EndModalProps) {
   return (
     <Modal
       transparent
@@ -39,21 +43,30 @@ EndModalProps) {
           <View style={styles.divider} />
 
           <View style={styles.actions}>
-            <Pressable
-              style={[styles.btn, styles.secondaryBtn]}
-              onPress={onClose}
-              android_ripple={{ color: '#3f3f46' }}
-            >
-              <Text style={styles.secondaryBtnText}>{button1}</Text>
-            </Pressable>
+            <View style={styles.actions2}>
+              <Pressable
+                style={[styles.rowBtn, styles.secondaryBtn, { marginRight: 6 }]}
+                onPress={onClose}
+              >
+                <Text style={styles.secondaryBtnText}>{button1}</Text>
+              </Pressable>
 
-            <Pressable
-              style={[styles.btn, styles.primaryBtn]}
-              onPress={onProceed}
-              android_ripple={{ color: '#bbf7d0' }}
-            >
-              <Text style={styles.primaryBtnText}>{button2}</Text>
-            </Pressable>
+              <Pressable
+                style={[styles.rowBtn, styles.primaryBtn, { marginLeft: 6 }]}
+                onPress={ onProceed}
+              >
+                <Text style={styles.primaryBtnText}>{button2}</Text>
+              </Pressable>
+            </View>
+
+            {button3 && (
+              <Pressable
+                style={[styles.fullBtn, styles.primaryBtn]}
+                onPress={mainMenu}
+              >
+                <Text style={styles.primaryBtnText}>{button3}</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
@@ -64,7 +77,7 @@ EndModalProps) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)', 
+    backgroundColor: 'rgba(0,0,0,0.8)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -90,7 +103,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#f4f4f5', 
+    color: '#f4f4f5',
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 12,
@@ -98,7 +111,7 @@ const styles = StyleSheet.create({
   },
   description: {
     fontSize: 15,
-    color: '#a1a1aa', 
+    color: '#a1a1aa',
     textAlign: 'center',
     lineHeight: 22,
     paddingHorizontal: 8,
@@ -110,9 +123,14 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   actions: {
+    flexDirection: 'column',
+    width: '100%',
+    gap: 12,
+  },
+  actions2: {
     flexDirection: 'row',
     width: '100%',
-    gap: 12, 
+    // gap: 12,
   },
   btn: {
     flex: 1,
@@ -124,18 +142,35 @@ const styles = StyleSheet.create({
   secondaryBtn: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#3f3f46', 
+    borderColor: '#3f3f46',
   },
   secondaryBtnText: {
-    color: '#e4e4e7', 
+    color: '#e4e4e7',
     fontSize: 14,
     fontWeight: '600',
   },
+
+  rowBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  fullBtn: {
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   primaryBtn: {
-    backgroundColor: '#22c55e', 
+    backgroundColor: '#22c55e',
   },
   primaryBtnText: {
-    color: '#052e16', 
+    color: '#052e16',
     fontSize: 14,
     fontWeight: '700',
   },

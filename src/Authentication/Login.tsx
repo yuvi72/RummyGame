@@ -1,11 +1,13 @@
 import {
   Alert,
   Button,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  KeyboardAvoidingView,
 } from 'react-native';
 import React, { useContext, useEffect, useState } from 'react';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -16,97 +18,96 @@ import { handleLogin } from '../database/UserServices';
 import { useUser } from '../context/UserContext';
 import Snackbar from 'react-native-snackbar';
 
-
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Login'>;
 
 export default function Login() {
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const navigation = useNavigation<NavigationProp>();
-  const {  setUser } = useUser(); 
-  
+  const { setUser } = useUser();
 
   const handleLogin1 = async () => {
     if (!email || !password) {
       Snackbar.show({
         text: 'Please enter email and password',
         duration: 2000,
-        textColor:'white',
-        backgroundColor:'rgba(156, 25, 25, 1)'
+        textColor: 'white',
+        backgroundColor: 'rgba(156, 25, 25, 1)',
       });
       return;
     }
 
     try {
       const loggedInUser = await handleLogin(email, password);
-  
+
       if (!loggedInUser) {
-          Snackbar.show({
+        Snackbar.show({
           text: 'Invalid Credentials ',
           duration: 2000,
-          textColor:'white',
-          backgroundColor:'rgba(156, 25, 25, 1)'
+          textColor: 'white',
+          backgroundColor: 'rgba(156, 25, 25, 1)',
         });
-        
+
         return;
       }
-       setUser(loggedInUser)
-      console.log("🚀 ~ handleLogin1 ~ user : ", loggedInUser)
-  
+      setUser(loggedInUser);
+      console.log('🚀 ~ handleLogin1 ~ user : ', loggedInUser);
+
       // if(user){
       //   navigation.navigate('Home')
-  
+
       // }
     } catch (error) {
-      console.log("🚀 ~ handleLogin1 ~ error:", error)
-      
+      console.log('🚀 ~ handleLogin1 ~ error:', error);
     }
-    
   };
-
-  
 
   return (
     <View style={styles.container}>
-      <Text style={styles.appName}>Rummy Game</Text>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <Text style={styles.appName}>Rummy Game</Text>
 
-      <View style={styles.formContainer}>
-        <Text style={styles.heading}>Welcome back 👋</Text>
+        <View style={styles.formContainer}>
+          <Text style={styles.heading}>Welcome back 👋</Text>
 
-        <View style={styles.inputContainer}>
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            placeholder="Enter your email"
-            placeholderTextColor="#888"
-            value={email}
-            onChangeText={setEmail}
-            style={styles.input}
-          />
+          <View style={styles.inputContainer}>
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+              placeholder="Enter your email"
+              placeholderTextColor="#888"
+              value={email}
+              onChangeText={setEmail}
+              style={styles.input}
+            />
 
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            placeholder="Enter your password"
-            placeholderTextColor="#888"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            style={styles.input}
-          />
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              placeholder="Enter your password"
+              placeholderTextColor="#888"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+              style={styles.input}
+            />
+          </View>
+          <TouchableOpacity style={styles.loginBtn} onPress={handleLogin1}>
+            <Text style={styles.loginBtnText}>Login</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.signupContainer}
+            onPress={() => navigation.navigate('SignUp')}
+          >
+            <Text style={styles.signupText}>
+              Don't have an account?{' '}
+              <Text style={styles.signupLink}>Signup</Text>
+            </Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.loginBtn} onPress={handleLogin1}>
-          <Text style={styles.loginBtnText}>Login</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.signupContainer}
-          onPress={() => navigation.navigate('SignUp')}
-        >
-          <Text style={styles.signupText}>
-            Don't have an account? <Text style={styles.signupLink}>Signup</Text>
-          </Text>
-        </TouchableOpacity>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -117,6 +118,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9f9f9',
     paddingHorizontal: 24,
     paddingTop: 80,
+  },
+  keyboardView: {
+    width: '100%',
+    alignItems: 'center',
   },
   appName: {
     fontSize: 32,

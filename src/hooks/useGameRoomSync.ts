@@ -164,10 +164,19 @@ export default function useGameRoomSync({
           ? Object.keys(roomData.players).length
           : 0;
 
+        const hasAnyHandCards = Object.values(roomData.players ?? {}).some(
+          (player: any) => Object.keys(player?.handCards ?? {}).length > 0,
+        );
+
+        if (!hasAnyHandCards) {
+          hasDealtRef.current = false;
+        }
+
         if (
           roomData.status === 'playing' &&
           roomData.hostUid === user?.uid &&
-          !roomData.players.p1.handcards &&
+          !hasAnyHandCards &&
+          // !roomData.players.p1.handcards &&
           !hasDealtRef.current &&
           playerCount === roomData.playerCount
         ) {

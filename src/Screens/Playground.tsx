@@ -325,15 +325,55 @@ export default function Playground() {
     });
   };
 
-  async function newGame() {
+  async function returnToMenu() {
+    console.log('natigation to main menu is executing ');
     hasDealtRef.current = false;
     resetAllCards();
-
     resetAllModals();
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
     setGameStarted(false);
     navigation.navigate('Home');
+  }
+
+  async function newGame() {
+    console.log('navigation to new game is being executed');
+    if (!room?.players) return;
+
+    hasDealtRef.current = false;
+    resetAllCards();
+    resetAllModals();
+    playersOpenedCards.value = 0;
+    // await set(ref(db, `room/${roomId}`), null);
+    setGameStarted(false);
+    // navigation.navigate('Home');
+
+    const resetPlayers = Object.entries(room.players).reduce(
+      (acc, [playerId, player]) => {
+        acc[playerId] = {
+          ...player,
+          handCards: null,
+        };
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
+
+    await update(ref(db, `room/${roomId}`), {
+      status: 'playing',
+      players: resetPlayers,
+      activePlayer: null,
+      turnNumber: null,
+      PreviousCard: null,
+      abandonedCards: null,
+      turnLocks: null,
+      deck: null,
+      cardSent: null,
+      result: null,
+    });
+
+    setGameEnded(false);
+    setRevealAllCards(false);
   }
 
   async function handleResult() {
@@ -352,6 +392,7 @@ export default function Playground() {
     await set(ref(db, `room/${roomId}/players/${myId}`), null);
     navigation.navigate('Home');
   }
+
   return (
     <View style={{ width: width, height: height, backgroundColor: '#1e1e1e' }}>
       {quitGameVisible && (
@@ -397,6 +438,7 @@ export default function Playground() {
           player={winningPlayer}
           onClose={handleResult}
           onProceed={() => newGame()}
+          mainMenu={() => returnToMenu()}
           heading={'Game Ended'}
           message={
             room?.result?.reason === 'manual-end'
@@ -405,6 +447,7 @@ export default function Playground() {
           }
           button1="Show"
           button2="New Game"
+          button3="Return to Main Menu"
         />
       )}
 

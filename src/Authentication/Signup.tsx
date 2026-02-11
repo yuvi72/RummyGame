@@ -1,6 +1,8 @@
 import {
   Alert,
   Button,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -108,54 +110,59 @@ export default function Signup() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.appName}>Rummy Game</Text>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <Text style={styles.appName}>Rummy Game</Text>
 
-      <View style={styles.formContainer}>
-        <Text style={styles.heading}>Welcome here 👋</Text>
+        <View style={styles.formContainer}>
+          <Text style={styles.heading}>Welcome here 👋</Text>
 
-        <View style={styles.inputContainer}>
-          <Text style={styles.label}>User Name</Text>
-          <TextInput
-            placeholder="Enter your username"
-            placeholderTextColor="#888"
-            value={username}
-            onChangeText={setUsername}
-            style={styles.input}
-          />
+          <View style={styles.inputContainer}>
+            <Text style={styles.label}>User Name</Text>
+            <TextInput
+              placeholder="Enter your username"
+              placeholderTextColor="#888"
+              value={username}
+              onChangeText={setUsername}
+              style={styles.input}
+            />
 
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            placeholder="Enter your email"
-            placeholderTextColor="#888"
-            value={email}
-            onChangeText={setEmail}
-            style={styles.input}
-          />
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+              placeholder="Enter your email"
+              placeholderTextColor="#888"
+              value={email}
+              onChangeText={setEmail}
+              style={styles.input}
+            />
 
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            placeholder="Enter your password"
-            placeholderTextColor="#888"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            style={styles.input}
-          />
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              placeholder="Enter your password"
+              placeholderTextColor="#888"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+              style={styles.input}
+            />
+          </View>
+
+          <TouchableOpacity style={styles.signpBtn} onPress={handleSignup1}>
+            <Text style={styles.signpBtnText}>Signup</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.signupContainer}
+            onPress={() => navigation.navigate('Login')}
+          >
+            <Text style={styles.signupText}>
+              Registered Already? <Text style={styles.signupLink}>Login</Text>
+            </Text>
+          </TouchableOpacity>
         </View>
-
-        <TouchableOpacity style={styles.signpBtn} onPress={handleSignup1}>
-          <Text style={styles.signpBtnText}>Signup</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.signupContainer}
-          onPress={() => navigation.navigate('Login')}
-        >
-          <Text style={styles.signupText}>
-            Registered Already? <Text style={styles.signupLink}>Login</Text>
-          </Text>
-        </TouchableOpacity>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -166,6 +173,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9f9f9',
     paddingHorizontal: 24,
     paddingTop: 40,
+  },
+  keyboardView: {
+    width: '100%',
+    alignItems: 'center',
   },
   appName: {
     fontSize: 32,

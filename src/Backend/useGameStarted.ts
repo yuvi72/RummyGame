@@ -61,7 +61,7 @@ export function useGameStarted(
         shared.showTarget.value = { x: 0, y: 0 };
       });
     }
-  }, [gameStarted, roomId, deckX, deckY]);
+  }, [gameStarted, roomId, deckX, deckY]);                            
 
   const cards: CardData[] = useMemo(() => {
     if (!cardDeck.length) return [];

@@ -49,6 +49,7 @@ export type Player = {
   connected: boolean;
   dropped: boolean;
   handCards: Record<number, NetworkCard>;
+  Ready?:boolean;
 };
 
 const currentTimeString = new Date().toLocaleTimeString();
@@ -149,6 +150,7 @@ export const JoinRoom = async (
       userName: username,
       connected: true,
       dropped: false,
+      ready:true,
     },
   };
 
