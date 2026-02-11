@@ -1,4 +1,9 @@
-import { getDatabase, ref, update } from '@react-native-firebase/database';
+import {
+  getDatabase,
+  ref,
+  runTransaction,
+  update,
+} from '@react-native-firebase/database';
 import { database } from '../context/Firebase';
 import { getRoomSnap, UpdateRoomData } from '../services/db.service';
 import { NetworkCard } from './useGameStarted';
@@ -49,7 +54,7 @@ export type Player = {
   connected: boolean;
   dropped: boolean;
   handCards: Record<number, NetworkCard>;
-  Ready?:boolean;
+  ready: boolean;
 };
 
 const currentTimeString = new Date().toLocaleTimeString();
@@ -83,8 +88,8 @@ export async function createRoom(
       Snackbar.show({
         text: 'Room already exist',
         duration: 2000,
-        textColor:'white',
-        backgroundColor:'rgba(156, 25, 25, 1)'
+        textColor: 'white',
+        backgroundColor: 'rgba(156, 25, 25, 1)',
       });
       return false;
     }
@@ -108,12 +113,12 @@ export const JoinRoom = async (
 
   if (roomData === null) {
     // console.error('Room does not exist');
-     Snackbar.show({
-        text: 'Room does not exist',
-        duration: 2000,
-        textColor:'white',
-        backgroundColor:'rgba(156, 25, 25, 1)'
-      });
+    Snackbar.show({
+      text: 'Room does not exist',
+      duration: 2000,
+      textColor: 'white',
+      backgroundColor: 'rgba(156, 25, 25, 1)',
+    });
     return {
       gameStart: false,
       playerCount: 0,
@@ -150,7 +155,7 @@ export const JoinRoom = async (
       userName: username,
       connected: true,
       dropped: false,
-      ready:true,
+      ready: true,
     },
   };
 
@@ -177,9 +182,7 @@ export const JoinRoom = async (
     };
   }
 };
-export const JoinRoomBot = async (
-  roomId: number,
-) => {
+export const JoinRoomBot = async (roomId: number) => {
   const db = getDatabase();
   console.log('Joining room:', roomId);
 
@@ -187,12 +190,12 @@ export const JoinRoomBot = async (
 
   if (roomData === null) {
     // console.error('Room does not exist');
-     Snackbar.show({
-        text: 'Room does not exist',
-        duration: 2000,
-        textColor:'white',
-        backgroundColor:'rgba(156, 25, 25, 1)'
-      });
+    Snackbar.show({
+      text: 'Room does not exist',
+      duration: 2000,
+      textColor: 'white',
+      backgroundColor: 'rgba(156, 25, 25, 1)',
+    });
     return {
       gameStart: false,
       playerCount: 0,
@@ -201,10 +204,6 @@ export const JoinRoomBot = async (
 
   const players = roomData.players ?? {};
 
-
-
-
-
   const nextIndex = Object.keys(players).length + 1;
   const position = `p${nextIndex}`;
 
@@ -212,7 +211,7 @@ export const JoinRoomBot = async (
     ...players,
     [position]: {
       userId: 99999,
-      userName: "Bot",
+      userName: 'Bot',
       connected: false,
       dropped: true,
     },
@@ -240,4 +239,64 @@ export const JoinRoomBot = async (
       playerCount: 0,
     };
   }
+};
+
+export const toggleReady = async (
+  roomId: number,
+  playerKey: string,
+  value: boolean,
+) => {
+  const db = getDatabase();
+
+  if (!roomId || !playerKey) {
+    throw new Error('Invalid room Id or player');
+  }
+
+  await update(ref(db, `room/${roomId}/players/${playerKey}`), {
+    ready: value,
+  });
+};
+
+export const startGameIfAllReady = async (
+  roomId: number,
+  requesterId: string,
+) => {
+  const db = getDatabase();
+  const roomRef = ref(db, `room/${roomId}`);
+
+  await runTransaction(roomRef, currentRoom => {
+    if (!currentRoom) return currentRoom;
+
+    if (currentRoom.hostUid !== requesterId) {
+      return currentRoom;
+    }
+
+    if (currentRoom.status !== 'waiting') {
+      return currentRoom;
+    }
+    const players = currentRoom.players ?? {};
+
+    const activePlayer = Object.values(players).filter(
+      (p: any) => !p.dropped && p.connected,
+    );
+
+    if (activePlayer.length !== currentRoom.playerCount) {
+      return currentRoom;
+    }
+
+    const allReady = activePlayer.every((p: any) => {
+      const isHostPlayer = p.userId === currentRoom.hostUid;
+      return isHostPlayer ? true : p.ready === true;
+    });
+    if (!allReady) {
+      return currentRoom;
+    }
+
+    return {
+      ...currentRoom,
+      status: 'playing',
+      turnNumber: 1,
+      activePlayer: null,
+    };
+  });
 };

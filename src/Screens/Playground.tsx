@@ -23,6 +23,7 @@ import PlaygroundScene from '../Components/PlaygroundScene';
 import useGameRoomSync from '../hooks/useGameRoomSync';
 import useGameActions from '../hooks/useGameActions';
 import useGameModals from '../hooks/useGameModals';
+import { toggleReady, startGameIfAllReady } from '../Backend/Room';
 
 export type CardData = {
   meta: CardMeta;
@@ -90,8 +91,6 @@ export default function Playground() {
   const {
     room,
     myPlayerId,
-    gameStarted,
-    setGameStarted,
     playersCount,
     setPlayersCount,
     joinedPlayers,
@@ -115,6 +114,28 @@ export default function Playground() {
 
   const playersOpenedCards = useSharedValue(0);
 
+  const isHost = room?.hostUid === user?.uid;
+
+  const handleToggleReady = async (value: boolean) => {
+    if (!room || !myPlayerId) return;
+
+    try {
+      await toggleReady(room.roomId, myPlayerId, value);
+    } catch (err) {
+      console.log('Toggle ready failed:', err);
+    }
+  };
+
+  const handleStartGame = async () => {
+    if (!room || !user?.uid) return;
+
+    try {
+      await startGameIfAllReady(room.roomId, user.uid);
+    } catch (err: any) {
+      console.log('Start game failed:', err.message);
+    }
+  };
+
   const layout = useCardLayout({
     width,
     height,
@@ -135,11 +156,16 @@ export default function Playground() {
     openQuitGame,
     closeQuitGame,
     closeEndGame,
+    openEndGame,
     resetAllModals,
     closeWaitingModal,
   } = useGameModals({ room });
 
-  let cards: CardData[] = useGameStarted(roomId, gameStarted, room?.players);
+  const cards: CardData[] = useGameStarted(
+    roomId,
+    room?.status === 'playing',
+    room?.players,
+  );
 
   const logicalCards = useMemo<LogicalCard[]>(() => {
     if (!room) return [];
@@ -263,7 +289,7 @@ export default function Playground() {
     const winnerName = room.players[pId]?.userName;
     return winnerName;
   };
-
+  
   const cardHitTest = (x: number, y: number, card: CardData) => {
     'worklet';
     const cx = card.x.value;
@@ -295,6 +321,19 @@ export default function Playground() {
     }
   }, [room, user]);
 
+  // useEffect(() => {
+  //   if (revealAllCards && room?.status === 'ended') {
+  //     const timer = setTimeout(() => {
+  //       openEndGame();
+  //     }, 1500);
+
+  //     return () => clearTimeout(timer);
+  //   }
+  // }, [revealAllCards, room?.status]);
+
+  let isGameActive=room?.status !== 'waiting';
+
+
   const { onTap } = useGameActions({
     room,
     roomId,
@@ -305,7 +344,8 @@ export default function Playground() {
     cardHitTest,
     navigation,
     gameEnded,
-    setGameStarted,
+    openEndGame,
+    isGamePlaying: room?.status === 'playing',
     setRevealAllCards,
   });
 
@@ -332,27 +372,27 @@ export default function Playground() {
     resetAllModals();
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
-    setGameStarted(false);
+    // setGameStarted(false);
     navigation.navigate('Home');
   }
 
   async function newGame() {
-    console.log('navigation to new game is being executed');
     if (!room?.players) return;
+
+    closeEndGame();
 
     hasDealtRef.current = false;
     resetAllCards();
-    resetAllModals();
     playersOpenedCards.value = 0;
-    // await set(ref(db, `room/${roomId}`), null);
-    setGameStarted(false);
-    // navigation.navigate('Home');
+    setGameEnded(false);
+    setRevealAllCards(false);
 
     const resetPlayers = Object.entries(room.players).reduce(
       (acc, [playerId, player]) => {
         acc[playerId] = {
           ...player,
           handCards: null,
+          ready: false,
         };
         return acc;
       },
@@ -360,7 +400,7 @@ export default function Playground() {
     );
 
     await update(ref(db, `room/${roomId}`), {
-      status: 'playing',
+      status: 'waiting',
       players: resetPlayers,
       activePlayer: null,
       turnNumber: null,
@@ -371,9 +411,6 @@ export default function Playground() {
       cardSent: null,
       result: null,
     });
-
-    setGameEnded(false);
-    setRevealAllCards(false);
   }
 
   async function handleResult() {
@@ -455,16 +492,19 @@ export default function Playground() {
         <RulesModal visible={rulesVisible} onClose={closeRules} />
       )}
 
-      {!gameStarted ? (
+      {room?.status === 'waiting' && !endGameVisible && (
         <WaitingModal
-          visible={waitingRoomVisible}
-          onClose={handleCancel}
-          heading={'Join Room'}
-          button1="Cancel"
-          playerCount={totalPlayers}
-          joinedPlayers={joinedPlayers}
+          visible
+          room={room}
+          myPlayerId={myPlayerId}
+          isHost={isHost}
+          onLeave={handleCancel}
+          onToggleReady={handleToggleReady}
+          onStartGame={handleStartGame}
         />
-      ) : (
+      )}
+
+      {isGameActive&& (
         <PlaygroundScene
           width={width}
           height={height}
@@ -481,8 +521,8 @@ export default function Playground() {
           visualIndexMap={visualIndexMap}
           defaultFont={defaultFont}
           tapGesture={tapGesture}
-          showEndButton={gameStarted}
-          disableEndButton={room?.activePlayer !== myId}
+          showEndButton
+          disableEndButton={room?.activePlayer !== myPlayerId}
           onEndGame={openQuitGame}
         />
       )}

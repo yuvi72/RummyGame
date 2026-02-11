@@ -50,6 +50,7 @@ export default function useGameModals({ room }: Params) {
   const closeQuitGame = () => setQuitGameVisible(false);
 
   const closeEndGame = () => setEndGameVisible(false);
+  const openEndGame = () => setEndGameVisible(true);
 
   const resetAllModals = () => {
     setWaitingRoomVisible(false);
@@ -70,6 +71,7 @@ export default function useGameModals({ room }: Params) {
     openQuitGame,
     closeQuitGame,
     closeEndGame,
+    openEndGame,
     resetAllModals,
     closeWaitingModal
   };

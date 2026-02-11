@@ -1,75 +1,89 @@
 import React, { useEffect, useRef } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  ActivityIndicator,
-  Animated,
-  Easing,
-} from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { RoomData } from '../Backend/Room';
 
 type WaitingModalProps = {
   visible: boolean;
-  onClose: () => void;
-  heading: string;
-  button1: string; // e.g., "Leave Room"
-  joinedPlayers: number;
-  playerCount: number;
+  room: RoomData;
+  myPlayerId: string | null;
+  isHost: boolean | null;
+
+  onLeave: () => void;
+  onToggleReady: (value: boolean) => void;
+  onStartGame: () => void;
 };
 
 export default function WaitingModal({
   visible,
-  onClose,
-  heading,
-  button1,
-  joinedPlayers,
-  playerCount,
+  room,
+  myPlayerId,
+  isHost,
+  onLeave,
+  onToggleReady,
+  onStartGame,
 }: WaitingModalProps) {
   // Animation for the pulsing glow effect
-  const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    if (visible) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1.2,
-            duration: 1000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 1000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ])
-      ).start();
-    } else {
-      pulseAnim.setValue(1);
-    }
-  }, [visible]);
+  if (!room) return null;
+
+  const players = Object.entries(room.players ?? {});
+  const activePlayers = players.filter(([_, p]) => !p.dropped && p.connected);
+
+  const allReady =
+    activePlayers.length === room.playerCount &&
+    activePlayers.every(([key, p]) => {
+      const isHostPlayer = p.userId === room.hostUid;
+      return isHostPlayer ? true : p.ready;
+    });
+
+  if (!myPlayerId) {
+    console.log('my player id does not exist');
+    return null;
+  }
+
+  const me = room.players[myPlayerId];
+
+  // useEffect(() => {
+  //   if (visible) {
+  //     Animated.loop(
+  //       Animated.sequence([
+  //         Animated.timing(pulseAnim, {
+  //           toValue: 1.2,
+  //           duration: 1000,
+  //           easing: Easing.inOut(Easing.ease),
+  //           useNativeDriver: true,
+  //         }),
+  //         Animated.timing(pulseAnim, {
+  //           toValue: 1,
+  //           duration: 1000,
+  //           easing: Easing.inOut(Easing.ease),
+  //           useNativeDriver: true,
+  //         }),
+  //       ]),
+  //     ).start();
+  //   } else {
+  //     pulseAnim.setValue(1);
+  //   }
+  // }, [visible]);
 
   // Render visual dots for player count (e.g., ● ● ○ ○)
-  const renderPlayerSlots = () => {
-    const slots = [];
-    for (let i = 0; i < playerCount; i++) {
-      const isFilled = i < joinedPlayers;
-      slots.push(
-        <View
-          key={i}
-          style={[
-            styles.slotDot,
-            isFilled ? styles.slotFilled : styles.slotEmpty,
-          ]}
-        />
-      );
-    }
-    return <View style={styles.slotsContainer}>{slots}</View>;
-  };
+
+  // const renderPlayerSlots = () => {
+  //   const slots = [];
+  //   for (let i = 0; i < playerCount; i++) {
+  //     const isFilled = i < joinedPlayers;
+  //     slots.push(
+  //       <View
+  //         key={i}
+  //         style={[
+  //           styles.slotDot,
+  //           isFilled ? styles.slotFilled : styles.slotEmpty,
+  //         ]}
+  //       />,
+  //     );
+  //   }
+  //   return <View style={styles.slotsContainer}>{slots}</View>;
+  // };
 
   return (
     <Modal
@@ -80,12 +94,11 @@ export default function WaitingModal({
     >
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          
           {/* Header Line (consistent with other modals) */}
           <View style={styles.headerBar} />
 
           {/* Animated Spinner Container */}
-          <View style={styles.animationWrapper}>
+          {/* <View style={styles.animationWrapper}>
             <Animated.View
               style={[
                 styles.pulseCircle,
@@ -97,32 +110,78 @@ export default function WaitingModal({
             <View style={styles.spinnerCenter}>
               <ActivityIndicator size="large" color="#4ade80" />
             </View>
-          </View>
+          </View> */}
 
-          <Text style={styles.title}>{heading}</Text>
-          
+          <Text style={styles.title}>Room Lobby</Text>
           <Text style={styles.subtext}>
-            Waiting for opponents to join...
+            {isHost
+              ? allReady
+                ? 'All players ready. You can start the game.'
+                : 'Waiting for all players to be ready.'
+              : me?.ready
+              ? 'You are ready. Waiting for others.'
+              : 'Press Ready when you are prepared.'}
           </Text>
 
+          {players.map(([key, player]) => {
+            const isHostPlayer = player.userId === room.hostUid;
+
+            return (
+              <View key={key} style={styles.playerRow}>
+                <View style={styles.playerLeft}>
+                  <Text style={styles.playerName}>
+                    {isHostPlayer && '👑 '} {player.userName}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.statusBadge,
+                    player.ready ? styles.readyBadge : styles.notReadyBadge,
+                  ]}
+                >
+                  <Text style={styles.statusText}>
+                    {player.ready ? 'READY' : 'NOT READY'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+
           {/* Visual Player Count */}
-          <View style={styles.statusContainer}>
+          {/* <View style={styles.statusContainer}>
             <Text style={styles.countText}>
-              <Text style={styles.highlight}>{joinedPlayers}</Text> / {playerCount} Players
+              <Text style={styles.highlight}>{joinedPlayers}</Text> /{' '}
+              {playerCount} Players
             </Text>
             {renderPlayerSlots()}
-          </View>
+          </View> */}
 
           {/* Action Button */}
           <View style={styles.actions}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.cancelBtn,
-                pressed && { opacity: 0.8, backgroundColor: '#3f3f46' },
-              ]}
-              onPress={onClose}
-            >
-              <Text style={styles.cancelText}>{button1}</Text>
+            {isHost ? (
+              <Pressable
+                style={[styles.primaryBtn, !allReady && styles.disabledBtn]}
+                disabled={!allReady}
+                onPress={onStartGame}
+              >
+                <Text style={styles.primaryText}>START GAME</Text>
+              </Pressable>
+            ) : (
+              me && (
+                <Pressable
+                  style={styles.primaryBtn}
+                  onPress={() => onToggleReady(!me.ready)}
+                >
+                  <Text style={styles.primaryText}>
+                    {me.ready ? 'UNREADY' : 'READY'}
+                  </Text>
+                </Pressable>
+              )
+            )}
+
+            <Pressable style={styles.cancelBtn} onPress={onLeave}>
+              <Text style={styles.cancelText}>Leave Room</Text>
             </Pressable>
           </View>
         </View>
@@ -201,6 +260,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 24,
   },
+  hostBadge: {
+    marginRight: 6,
+  },
   statusContainer: {
     width: '100%',
     backgroundColor: '#09090b', // Dark inset box
@@ -259,5 +321,77 @@ const styles = StyleSheet.create({
     color: '#ef4444', // Red text for "Leave" implies destructive action
     fontSize: 16,
     fontWeight: '600',
+  },
+
+  playerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderColor: '#27272a',
+  },
+
+  readyBadge: {
+    backgroundColor: '#14532d',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+
+  notReadyBadge: {
+    backgroundColor: '#450a0a',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+
+  playerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  playerName: {
+    fontSize: 16,
+    color: '#ffffff',
+    fontWeight: '600',
+    marginRight: 6,
+  },
+
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    minWidth: 90,
+    alignItems: 'center',
+  },
+
+  statusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    color: '#ffffff',
+  },
+
+  primaryBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#4ade80',
+    marginBottom: 12,
+    elevation: 3,
+  },
+
+  disabledBtn: {
+    backgroundColor: '#3f3f46',
+  },
+
+  primaryText: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });

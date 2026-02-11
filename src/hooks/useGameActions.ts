@@ -22,7 +22,8 @@ type Params = {
   navigation: any;
 
   gameEnded: boolean;
-  setGameStarted: (v: boolean) => void;
+  openEndGame : ()=>void;
+  isGamePlaying: boolean;
   setRevealAllCards: (v: boolean) => void;
 };
 
@@ -36,16 +37,19 @@ export default function useGameActions({
   cardHitTest,
   navigation,
   gameEnded,
-  setGameStarted,
+  openEndGame,
+  isGamePlaying,
   setRevealAllCards,
 }: Params) {
   const getLogicalCard = (id: number) => logicalCards.find(c => c.id === id);
 
   const onTap = async (x: number, y: number) => {
     if (gameEnded && room?.status === 'ended') {
-      setGameStarted(false);
+      openEndGame()
+      // setGameStarted(false);
+      console.log("hello guys");
       setRevealAllCards(false);
-      navigation.navigate('Home');
+      // navigation.navigate('Home');
     }
 
     if (room?.status === 'ended') return;
