@@ -4,7 +4,8 @@ buildscript {
         minSdkVersion = 24
         compileSdkVersion = 36
         targetSdkVersion = 36
-        ndkVersion = "27.1.12297006"
+        // Downgrade this from 27 to 26
+        ndkVersion = "26.1.10909125" 
         kotlinVersion = "2.1.20"
     }
     repositories {
@@ -15,7 +16,6 @@ buildscript {
         classpath("com.android.tools.build:gradle")
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
-        // This makes the plugin available to the app
         classpath("com.google.gms:google-services:4.4.2") 
     }
 }
