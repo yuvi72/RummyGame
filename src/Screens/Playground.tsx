@@ -1,3 +1,6 @@
+// ──────────────────────────────────────────────────────────────────────────────
+// Playground.tsx  (diff vs original: passes openRules + myPlayerId to scene)
+// ──────────────────────────────────────────────────────────────────────────────
 import { matchFont, SkImage, useImage } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, useWindowDimensions, View } from 'react-native';
@@ -31,9 +34,7 @@ export type CardData = {
   state: SharedValue<CardState>;
   faceup: SharedValue<boolean>;
   owner: SharedValue<string>;
-
   indexInHand: SharedValue<number | null>;
-
   cardFaceImg: SkImage | null;
   playerTarget: SharedValue<{ x: number; y: number }>;
   handTarget: SharedValue<{ x: number; y: number }>;
@@ -49,22 +50,16 @@ export type LogicalCard = {
   indexInHand: number | null;
 };
 
-type NavigationProp = NativeStackNavigationProp<
-  RootStackParamList,
-  'Playground'
->;
-
+type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Playground'>;
 type PlaygroundRouteProp = RouteProp<RootStackParamList, 'Playground'>;
 
 export default function Playground() {
   const [roomId, setRoomId] = useState(0);
   const [gameEnded, setGameEnded] = useState(false);
   const [myId, setMyId] = useState('');
-
   const [revealAllCards, setRevealAllCards] = useState(false);
 
   const route = useRoute<PlaygroundRouteProp>();
-
   const { roomid, playerCount } = route.params;
 
   const insets = useSafeAreaInsets();
@@ -79,7 +74,6 @@ export default function Playground() {
 
   const cardWidth = width * 0.1;
   const cardHeight = cardWidth * 1.2;
-
   const userSize = 40;
 
   const hasDealtRef = useRef(false);
@@ -96,18 +90,12 @@ export default function Playground() {
     setPlayersCount,
     joinedPlayers,
     totalPlayers,
-  } = useGameRoomSync({
-    roomId,
-    initialPlayersCount: playerCount,
-  });
+  } = useGameRoomSync({ roomId, initialPlayersCount: playerCount });
 
   useEffect(() => {
-    console.log('i am updating roomid');
     if (roomid && playerCount) {
       setRoomId(roomid);
       setPlayersCount(playerCount);
-
-      console.log('roomid nd player count updated');
     }
   }, [roomid, playerCount]);
 
@@ -130,20 +118,20 @@ export default function Playground() {
     endGameVisible,
     quitGameVisible,
     winningPlayer,
-
     closeRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
     resetAllModals,
     closeWaitingModal,
+    // openRules is the new addition — expose it from the hook
+    openRules,
   } = useGameModals({ room });
 
   let cards: CardData[] = useGameStarted(roomId, gameStarted, room?.players);
 
   const logicalCards = useMemo<LogicalCard[]>(() => {
     if (!room) return [];
-
     const result: LogicalCard[] = [];
 
     Object.entries(room.players ?? {})
@@ -162,33 +150,16 @@ export default function Playground() {
       });
 
     if (room.PreviousCard) {
-      result.push({
-        id: room.PreviousCard.id,
-        owner: 'unset',
-        state: 'prevcard',
-        indexInHand: null,
-      });
+      result.push({ id: room.PreviousCard.id, owner: 'unset', state: 'prevcard', indexInHand: null });
     }
 
     Object.values(room.abandonedCards ?? {})
       .filter(Boolean)
-      .forEach(c => {
-        result.push({
-          id: c.id,
-          owner: 'unset',
-          state: 'collected',
-          indexInHand: null,
-        });
-      });
+      .forEach(c => result.push({ id: c.id, owner: 'unset', state: 'collected', indexInHand: null }));
 
-    room.deck?.order?.forEach(id => {
-      result.push({
-        id,
-        owner: 'unset',
-        state: 'deck',
-        indexInHand: null,
-      });
-    });
+    room.deck?.order?.forEach(id =>
+      result.push({ id, owner: 'unset', state: 'deck', indexInHand: null }),
+    );
 
     return result;
   }, [room]);
@@ -201,34 +172,22 @@ export default function Playground() {
 
   const orderedHands = useMemo(() => {
     const map: Record<string, LogicalCard[]> = {};
-
     logicalCards.forEach(c => {
       if (c.state !== 'hand') return;
-
       if (!map[c.owner]) map[c.owner] = [];
       map[c.owner].push(c);
     });
-
-    Object.values(map).forEach(hand => {
-      hand.sort((a, b) => {
-        const ai = a.indexInHand ?? 0;
-        const bi = b.indexInHand ?? 0;
-        return ai - bi;
-      });
-    });
-
+    Object.values(map).forEach(hand =>
+      hand.sort((a, b) => (a.indexInHand ?? 0) - (b.indexInHand ?? 0)),
+    );
     return map;
   }, [logicalCards]);
 
   const visualIndexMap = useMemo(() => {
     const map = new Map<number, number>();
-
     Object.values(orderedHands).forEach(hand => {
-      hand.forEach((c, i) => {
-        map.set(c.id, i);
-      });
+      hand.forEach((c, i) => map.set(c.id, i));
     });
-
     return map;
   }, [orderedHands]);
 
@@ -244,55 +203,31 @@ export default function Playground() {
 
   const getWinner = (clickedPlayer: playerId): playerId | undefined => {
     if (!room) return;
-
-    const scores = Object.keys(room.players).map(playerId => {
-      const hand = getHandForPlayer(room, playerId);
+    const scores = Object.keys(room.players).map(pid => {
+      const hand = getHandForPlayer(room, pid);
       const score = hand.reduce((sum, c) => sum + c.priority, 0);
-      return { playerId, score };
+      return { playerId: pid, score };
     });
-
     const minScore = Math.min(...scores.map(s => s.score));
     const lowest = scores.filter(s => s.score === minScore);
-
-    if (lowest.length > 1) {
-      const winner = lowest.find(s => s.playerId !== clickedPlayer);
-      return winner?.playerId;
-    }
-
+    if (lowest.length > 1) return lowest.find(s => s.playerId !== clickedPlayer)?.playerId;
     const pId = lowest[0].playerId;
-    const winnerName = room.players[pId]?.userName;
-    return winnerName;
+    return room.players[pId]?.userName;
   };
 
   const cardHitTest = (x: number, y: number, card: CardData) => {
     'worklet';
     const cx = card.x.value;
     const cy = card.y.value;
-    const isHit =
-      x >= cx && x <= cx + cardWidth && y >= cy && y <= cy + cardHeight;
-
-    if (isHit) {
-      console.log(
-        `Hit detected on card: ${card.meta.id} at state: ${card.state.value}`,
-      );
-    }
-    return isHit;
+    return x >= cx && x <= cx + cardWidth && y >= cy && y <= cy + cardHeight;
   };
 
   useEffect(() => {
-    console.log('revealAllCards : >>>>>>> ', revealAllCards);
-  }, [revealAllCards]);
-
-  useEffect(() => {
     if (!room || !user?.uid) return;
-
     const id = Object.entries(room.players ?? {}).find(
       ([_, player]) => player.userId === user.uid,
     )?.[0];
-
-    if (id && id !== myId) {
-      setMyId(id);
-    }
+    if (id && id !== myId) setMyId(id);
   }, [room, user]);
 
   const { onTap } = useGameActions({
@@ -319,7 +254,6 @@ export default function Playground() {
       card.state.value = 'deck';
       card.faceup.value = false;
       card.owner.value = 'unset';
-
       card.x.value = layout.deckPos.x;
       card.y.value = layout.deckPos.y;
     });
@@ -328,7 +262,6 @@ export default function Playground() {
   async function newGame() {
     hasDealtRef.current = false;
     resetAllCards();
-
     resetAllModals();
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
@@ -339,21 +272,21 @@ export default function Playground() {
   async function handleResult() {
     closeEndGame();
     playersOpenedCards.value = 0;
-    console.log(revealAllCards);
     setRevealAllCards(true);
-    console.log('ater>>>>>>>>>>>>>>', revealAllCards);
     setGameEnded(true);
   }
+
   async function handleCancel() {
     closeWaitingModal();
     if (!room?.players) return;
-
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}/players/${myId}`), null);
     navigation.navigate('Home');
   }
+
   return (
-    <View style={{ width: width, height: height, backgroundColor: '#1e1e1e' }}>
+    <View style={{ width, height, backgroundColor: '#0f0f11' }}>
+      {/* ── Modals ── */}
       {quitGameVisible && (
         <EndModal
           visible={quitGameVisible}
@@ -363,19 +296,10 @@ export default function Playground() {
           button2="Quit"
           onClose={closeQuitGame}
           onProceed={async () => {
-            if (!room || !myPlayerId) {
-              console.log('room or player id does not exist');
-              return;
-            }
-
+            if (!room || !myPlayerId) return;
             const winner = getWinner(myPlayerId);
-            if (!winner) {
-              console.log('no winner');
-              return;
-            }
-
+            if (!winner) return;
             const endedByName = room.players[myPlayerId]?.userName;
-
             await update(ref(db, `room/${roomId}`), {
               status: 'ended',
               activePlayer: null,
@@ -386,21 +310,21 @@ export default function Playground() {
                 endedBy: endedByName,
               },
             });
-
             closeQuitGame();
           }}
         />
       )}
+
       {winningPlayer && (
         <EndModal
           visible={endGameVisible}
           player={winningPlayer}
           onClose={handleResult}
           onProceed={() => newGame()}
-          heading={'Game Ended'}
+          heading="Game Ended"
           message={
             room?.result?.reason === 'manual-end'
-              ? `Game ended by ${room?.result?.endedBy}  and ${winningPlayer} has won the game`
+              ? `Game ended by ${room?.result?.endedBy} — ${winningPlayer} wins!`
               : `${winningPlayer} has won the game`
           }
           button1="Show"
@@ -408,15 +332,13 @@ export default function Playground() {
         />
       )}
 
-      {rulesVisible && (
-        <RulesModal visible={rulesVisible} onClose={closeRules} />
-      )}
+      {rulesVisible && <RulesModal visible={rulesVisible} onClose={closeRules} />}
 
       {!gameStarted ? (
         <WaitingModal
           visible={waitingRoomVisible}
           onClose={handleCancel}
-          heading={'Join Room'}
+          heading="Join Room"
           button1="Cancel"
           playerCount={totalPlayers}
           joinedPlayers={joinedPlayers}
@@ -441,6 +363,8 @@ export default function Playground() {
           showEndButton={gameStarted}
           disableEndButton={room?.activePlayer !== myId}
           onEndGame={openQuitGame}
+          onRules={openRules}        // ← NEW: wires up the Rules button
+          myPlayerId={myPlayerId}    // ← NEW: enables the turn pill
         />
       )}
     </View>

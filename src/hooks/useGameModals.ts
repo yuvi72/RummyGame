@@ -21,13 +21,11 @@ export default function useGameModals({ room }: Params) {
         setWaitingRoomVisible(true);
         break;
       }
-
       case 'playing': {
         setWaitingRoomVisible(false);
         setRulesVisible(true);
         break;
       }
-
       case 'ended': {
         const winners = room.result?.winners;
         if (winners) {
@@ -36,7 +34,6 @@ export default function useGameModals({ room }: Params) {
         }
         break;
       }
-
       default:
         break;
     }
@@ -44,6 +41,7 @@ export default function useGameModals({ room }: Params) {
 
   const closeWaitingModal = () => setWaitingRoomVisible(false);
 
+  const openRules = () => setRulesVisible(true);   // ← NEW
   const closeRules = () => setRulesVisible(false);
 
   const openQuitGame = () => setQuitGameVisible(true);
@@ -66,11 +64,12 @@ export default function useGameModals({ room }: Params) {
     quitGameVisible,
     winningPlayer,
 
+    openRules,     // ← newly exported
     closeRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
     resetAllModals,
-    closeWaitingModal
+    closeWaitingModal,
   };
 }
