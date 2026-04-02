@@ -1,4 +1,4 @@
-name: Build Release APK
+Name: Build Release APK
 
 on:
   push:
@@ -37,8 +37,13 @@ jobs:
           # 2. Make gradlew executable
           chmod +x gradlew
           
-          # 3. Build Release (Injecting the signing info directly)
-          ./gradlew assembleRelease \
+          # 3. Clean and Build Release (with memory limits and detailed logging)
+          # --no-daemon and JVM args prevent GitHub Actions from running out of memory
+          # --info prints the exact C++ CMake errors if it fails again
+          ./gradlew clean assembleRelease \
+            --no-daemon \
+            --info \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError" \
             -Pandroid.injected.signing.store.file=$(pwd)/my-release-key.keystore \
             -Pandroid.injected.signing.store.password=123456 \
             -Pandroid.injected.signing.key.alias=my-key-alias \
@@ -46,6 +51,8 @@ jobs:
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
+        # Add 'if: always()' so you can grab logs/artifacts even if the build fails
+        if: always() 
         with:
           name: app-release
           path: android/app/build/outputs/apk/release/*.apk
