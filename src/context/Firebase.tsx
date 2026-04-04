@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from '@react-native-firebase/app';
-import auth, { initializeAuth } from '@react-native-firebase/auth';
+import auth from '@react-native-firebase/auth';
 import database, { getDatabase } from '@react-native-firebase/database';
 import firestore from '@react-native-firebase/firestore';
 
@@ -23,7 +23,6 @@ const app = getApps().length === 0
 
 console.log('🔥 Firebase Web SDK initialized');
 
-export const db = getDatabase(app);
-// export const auth = getAuth(app);
+export const db = await getDatabase(app);
 
 export { auth, firestore, database };

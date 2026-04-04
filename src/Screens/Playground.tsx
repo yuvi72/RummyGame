@@ -23,7 +23,7 @@ import PlaygroundScene from '../Components/PlaygroundScene';
 import useGameRoomSync from '../hooks/useGameRoomSync';
 import useGameActions from '../hooks/useGameActions';
 import useGameModals from '../hooks/useGameModals';
-import { toggleReady, startGameIfAllReady } from '../Backend/Room';
+import { toggleReady, startGameIfAllReady } from '../Backend/useGameActions'; 
 
 export type CardData = {
   meta: CardMeta;
@@ -89,7 +89,7 @@ export default function Playground() {
   const navigation = useNavigation<NavigationProp>();
 
   const {
-    room,
+    room ,
     myPlayerId,
     playersCount,
     setPlayersCount,
@@ -289,7 +289,7 @@ export default function Playground() {
     const winnerName = room.players[pId]?.userName;
     return winnerName;
   };
-  
+
   const cardHitTest = (x: number, y: number, card: CardData) => {
     'worklet';
     const cx = card.x.value;
@@ -331,8 +331,7 @@ export default function Playground() {
   //   }
   // }, [revealAllCards, room?.status]);
 
-  let isGameActive=room?.status !== 'waiting';
-
+  let isGameActive = room?.status !== 'waiting';
 
   const { onTap } = useGameActions({
     room,
@@ -352,7 +351,17 @@ export default function Playground() {
   const tapGesture = Gesture.Tap()
     .maxDuration(250)
     .runOnJS(true)
-    .onStart(e => onTap(e.x, e.y));
+    .onStart(e => {
+      if (
+        quitGameVisible ||
+        endGameVisible ||
+        rulesVisible ||
+        waitingRoomVisible
+      ) {
+        return;
+      }
+      onTap(e.x, e.y);
+    });
 
   const resetAllCards = () => {
     cards.forEach(card => {
@@ -504,7 +513,7 @@ export default function Playground() {
         />
       )}
 
-      {isGameActive&& (
+      {isGameActive && (
         <PlaygroundScene
           width={width}
           height={height}

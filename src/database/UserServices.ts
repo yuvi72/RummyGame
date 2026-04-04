@@ -60,6 +60,7 @@ export const handleLogin = async (email: string, password: string) => {
 
       const finalUser = {
         uid:uid,
+        username:username,
         ...userData
       };
       console.log(`welcome back ${finalUser.username} ji`);

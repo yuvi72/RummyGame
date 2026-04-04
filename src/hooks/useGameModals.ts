@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { playerId } from '../Screens/Playground';
 
 type Params = {

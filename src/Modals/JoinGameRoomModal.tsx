@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { getAvailableRooms } from '../services/db.service';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { Dropdown } from 'react-native-element-dropdown';
 
 type JoinGameRoomModalProps = {

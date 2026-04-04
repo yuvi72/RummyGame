@@ -18,7 +18,7 @@ import {
 import Card from './Card';
 import { GameButton } from '../Utility/GameButton';
 import { CardData } from '../Screens/Playground';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema';
 import { CardLayout } from '../hooks/useCardLayout';
 
 type PlaygroundSceneProps = {

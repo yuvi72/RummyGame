@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import React from 'react';
 import { playerId } from '../Screens/Playground';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { NetworkCard } from '../Backend/useGameStarted';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';

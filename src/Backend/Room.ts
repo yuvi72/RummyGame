@@ -4,67 +4,12 @@ import {
   runTransaction,
   update,
 } from '@react-native-firebase/database';
-import { database } from '../context/Firebase';
 import { getRoomSnap, UpdateRoomData } from '../services/db.service';
-import { NetworkCard } from './useGameStarted';
-import { Alert } from 'react-native';
 import Snackbar from 'react-native-snackbar';
+import { RoomData } from './schema';
 
-export type TurnLock = {
-  id: number;
-  blockedPriority: number;
-  untilTurn: number;
-};
-
-export type RoomData = {
-  status: 'waiting' | 'playing' | 'ended';
-  roomId: number;
-  playerCount: number;
-  createdAt: string;
-
-  players: Record<string, Player>; // p1, p2, p3...
-
-  abandonedCards?: Record<string, NetworkCard>;
-  deck?: {
-    order: number[];
-  };
-
-  hostUid: string;
-  activePlayer?: string;
-
-  turnLocks?: Record<string, TurnLock>;
-
-  turnNumber?: number;
-
-  PreviousCard?: NetworkCard;
-
-  cardSent?: boolean;
-
-  result?: {
-    winners: string;
-    reason: 'empty-hand' | 'manual-end';
-    endedAt: number;
-    endedBy?: string;
-  };
-};
-
-export type Player = {
-  userId: string;
-  userName: string;
-  connected: boolean;
-  dropped: boolean;
-  handCards: Record<number, NetworkCard>;
-  ready: boolean;
-};
 
 const currentTimeString = new Date().toLocaleTimeString();
-
-const room1 = {
-  // roomId: 123456,
-  createdAt: currentTimeString,
-  status: 'waiting',
-  // cards: [],
-};
 
 export async function createRoom(
   uid: string,
@@ -81,7 +26,7 @@ export async function createRoom(
   };
 
   try {
-    const roomData = await getRoomSnap(roomId);
+    const roomData:RoomData|null = await getRoomSnap(roomId);
 
     if (roomData !== null) {
       // Alert.alert('');
@@ -109,7 +54,7 @@ export const JoinRoom = async (
   const db = getDatabase();
   console.log('Joining room:', roomId);
 
-  const roomData = await getRoomSnap(roomId);
+  const roomData:RoomData|null = await getRoomSnap(roomId);
 
   if (roomData === null) {
     // console.error('Room does not exist');
@@ -241,62 +186,3 @@ export const JoinRoomBot = async (roomId: number) => {
   }
 };
 
-export const toggleReady = async (
-  roomId: number,
-  playerKey: string,
-  value: boolean,
-) => {
-  const db = getDatabase();
-
-  if (!roomId || !playerKey) {
-    throw new Error('Invalid room Id or player');
-  }
-
-  await update(ref(db, `room/${roomId}/players/${playerKey}`), {
-    ready: value,
-  });
-};
-
-export const startGameIfAllReady = async (
-  roomId: number,
-  requesterId: string,
-) => {
-  const db = getDatabase();
-  const roomRef = ref(db, `room/${roomId}`);
-
-  await runTransaction(roomRef, currentRoom => {
-    if (!currentRoom) return currentRoom;
-
-    if (currentRoom.hostUid !== requesterId) {
-      return currentRoom;
-    }
-
-    if (currentRoom.status !== 'waiting') {
-      return currentRoom;
-    }
-    const players = currentRoom.players ?? {};
-
-    const activePlayer = Object.values(players).filter(
-      (p: any) => !p.dropped && p.connected,
-    );
-
-    if (activePlayer.length !== currentRoom.playerCount) {
-      return currentRoom;
-    }
-
-    const allReady = activePlayer.every((p: any) => {
-      const isHostPlayer = p.userId === currentRoom.hostUid;
-      return isHostPlayer ? true : p.ready === true;
-    });
-    if (!allReady) {
-      return currentRoom;
-    }
-
-    return {
-      ...currentRoom,
-      status: 'playing',
-      turnNumber: 1,
-      activePlayer: null,
-    };
-  });
-};

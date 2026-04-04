@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 
 type WaitingModalProps = {
   visible: boolean;

@@ -6,6 +6,7 @@ import { getRoomSnap } from '../services/db.service';
 import { ReleaseOneMoreCard } from '../services/ReleaseDeckCard';
 import { ReleasePrevCard } from '../services/ReleasePrevCard';
 import { Card, useDeck } from '../constants/cardTypes';
+import { RoomData } from '../Backend/schema';
 
 export default async function Bot(
   roomId: number,
@@ -14,7 +15,7 @@ export default async function Bot(
 ) {
   console.log('bot working for player >>>>>>>>> ', playerId);
 
-  const roomSnap = await getRoomSnap(roomId);
+  const roomSnap:RoomData|null = await getRoomSnap(roomId);
   if (roomSnap === null) return;
   const map = roomSnap.players[playerId]?.handCards;
   const hand = map ? Object.values(map).filter(Boolean) : [];

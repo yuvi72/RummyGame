@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { ReleaseOneMoreCard } from '../services/ReleaseDeckCard';
 import { ReleasePrevCard } from '../services/ReleasePrevCard';
 import { removeHighestCards } from '../services/RemoveCard';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema';
 import Snackbar from 'react-native-snackbar';
 
 type Params = {
