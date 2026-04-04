@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { CardData } from '../Screens/Playground';
 import { database } from '../context/Firebase';
 import { getDatabase, onValue, ref } from '@react-native-firebase/database';
-import { Player } from './Room';
+import { Player } from './schema';
 
 export type NetworkCard = {
   id: number;
@@ -61,7 +61,7 @@ export function useGameStarted(
         shared.showTarget.value = { x: 0, y: 0 };
       });
     }
-  }, [gameStarted, roomId, deckX, deckY]);
+  }, [gameStarted, roomId, deckX, deckY]);                            
 
   const cards: CardData[] = useMemo(() => {
     if (!cardDeck.length) return [];

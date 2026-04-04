@@ -1,11 +1,12 @@
 import { Alert } from 'react-native';
 import React from 'react';
 import { playerId } from '../Screens/Playground';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { NetworkCard } from '../Backend/useGameStarted';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
 import { getRoomSnap } from './db.service';
+import Snackbar from 'react-native-snackbar';
 
 export async function removeHighestCards(
   roomId: number,
@@ -25,7 +26,15 @@ export async function removeHighestCards(
 
   const handMap = room.players[player]?.handCards;
   if (!handMap || !handMap[cardId]) {
-    Alert.alert('Invalid Move', 'This card does not belong to you');
+
+    // Alert.alert('Invalid Move', 'This card does not belong to you');
+    Snackbar.show({
+            text: 'This card does not belong to you',
+            duration: 2000,
+            textColor: '#FFFFFF',
+            backgroundColor: '#F59E0B',
+          });
+    
     return;
   }
 
@@ -49,10 +58,16 @@ export async function removeHighestCards(
   const allSamePriority = samePriority.length === handCards.length;
 
   if (!allSamePriority && lockedId === cardId) {
-    Alert.alert(
-      'Invalid Move',
-      'You cannot send the card you just picked from previous.',
-    );
+    // Alert.alert(
+    //   'Invalid Move',
+    //   'You cannot send the card you just picked from previous.',
+    // );
+      Snackbar.show({
+            text: 'You cannot send the card you just picked from previous.',
+            duration: 2000,
+            textColor: '#FFFFFF',
+            backgroundColor: '#F59E0B',
+          });
     return;
   }
 
@@ -63,7 +78,13 @@ export async function removeHighestCards(
     const availableToSend = samePriority.filter(c => c.id !== lockedId);
 
     if (availableToSend.length === 0) {
-      Alert.alert('Invalid Move', 'No valid cards to send.');
+      // Alert.alert('Invalid Move', 'No valid cards to send.');
+            Snackbar.show({
+            text: 'No valid cards to send.',
+            duration: 2000,
+            textColor: '#FFFFFF',
+            backgroundColor: '#F59E0B',
+          });
       return;
     }
 
@@ -88,7 +109,14 @@ export async function removeHighestCards(
     !allSamePriority &&
     lock.blockedPriority === handMap[cardId]?.priority
   ) {
-    Alert.alert('Invalid Move', 'You cannot send this priority level yet.');
+    // Alert.alert('Invalid Move', '.');
+    Snackbar.show({
+            text: 'You cannot send this priority level yet.',
+            duration: 2000,
+            textColor: '#FFFFFF',
+            backgroundColor: '#F59E0B',
+          });
+
     return;
   }
 

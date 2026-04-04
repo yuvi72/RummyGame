@@ -1,4 +1,4 @@
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { get, getDatabase, ref, set } from '@react-native-firebase/database';
 const db = getDatabase();
 

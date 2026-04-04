@@ -3,7 +3,7 @@
 // ──────────────────────────────────────────────────────────────────────────────
 import { matchFont, SkImage, useImage } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { SharedValue, useSharedValue } from 'react-native-reanimated';
 import { Gesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import PlaygroundScene from '../Components/PlaygroundScene';
 import useGameRoomSync from '../hooks/useGameRoomSync';
 import useGameActions from '../hooks/useGameActions';
 import useGameModals from '../hooks/useGameModals';
+import { toggleReady, startGameIfAllReady } from '../Backend/useGameActions'; 
 
 export type CardData = {
   meta: CardMeta;
@@ -82,10 +83,8 @@ export default function Playground() {
   const navigation = useNavigation<NavigationProp>();
 
   const {
-    room,
+    room ,
     myPlayerId,
-    gameStarted,
-    setGameStarted,
     playersCount,
     setPlayersCount,
     joinedPlayers,
@@ -103,6 +102,28 @@ export default function Playground() {
 
   const playersOpenedCards = useSharedValue(0);
 
+  const isHost = room?.hostUid === user?.uid;
+
+  const handleToggleReady = async (value: boolean) => {
+    if (!room || !myPlayerId) return;
+
+    try {
+      await toggleReady(room.roomId, myPlayerId, value);
+    } catch (err) {
+      console.log('Toggle ready failed:', err);
+    }
+  };
+
+  const handleStartGame = async () => {
+    if (!room || !user?.uid) return;
+
+    try {
+      await startGameIfAllReady(room.roomId, user.uid);
+    } catch (err: any) {
+      console.log('Start game failed:', err.message);
+    }
+  };
+
   const layout = useCardLayout({
     width,
     height,
@@ -119,16 +140,22 @@ export default function Playground() {
     quitGameVisible,
     winningPlayer,
     closeRules,
+    openRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
+    openEndGame,
     resetAllModals,
     closeWaitingModal,
     // openRules is the new addition — expose it from the hook
     openRules,
   } = useGameModals({ room });
 
-  let cards: CardData[] = useGameStarted(roomId, gameStarted, room?.players);
+  const cards: CardData[] = useGameStarted(
+    roomId,
+    room?.status === 'playing',
+    room?.players,
+  );
 
   const logicalCards = useMemo<LogicalCard[]>(() => {
     if (!room) return [];
@@ -230,6 +257,18 @@ export default function Playground() {
     if (id && id !== myId) setMyId(id);
   }, [room, user]);
 
+  // useEffect(() => {
+  //   if (revealAllCards && room?.status === 'ended') {
+  //     const timer = setTimeout(() => {
+  //       openEndGame();
+  //     }, 1500);
+
+  //     return () => clearTimeout(timer);
+  //   }
+  // }, [revealAllCards, room?.status]);
+
+  let isGameActive = room?.status !== 'waiting';
+
   const { onTap } = useGameActions({
     room,
     roomId,
@@ -240,14 +279,25 @@ export default function Playground() {
     cardHitTest,
     navigation,
     gameEnded,
-    setGameStarted,
+    openEndGame,
+    isGamePlaying: room?.status === 'playing',
     setRevealAllCards,
   });
 
   const tapGesture = Gesture.Tap()
     .maxDuration(250)
     .runOnJS(true)
-    .onStart(e => onTap(e.x, e.y));
+    .onStart(e => {
+      if (
+        quitGameVisible ||
+        endGameVisible ||
+        rulesVisible ||
+        waitingRoomVisible
+      ) {
+        return;
+      }
+      onTap(e.x, e.y);
+    });
 
   const resetAllCards = () => {
     cards.forEach(card => {
@@ -259,14 +309,52 @@ export default function Playground() {
     });
   };
 
-  async function newGame() {
+  async function returnToMenu() {
+    console.log('natigation to main menu is executing ');
     hasDealtRef.current = false;
     resetAllCards();
     resetAllModals();
     playersOpenedCards.value = 0;
     await set(ref(db, `room/${roomId}`), null);
-    setGameStarted(false);
+    // setGameStarted(false);
     navigation.navigate('Home');
+  }
+
+  async function newGame() {
+    if (!room?.players) return;
+
+    closeEndGame();
+
+    hasDealtRef.current = false;
+    resetAllCards();
+    playersOpenedCards.value = 0;
+    setGameEnded(false);
+    setRevealAllCards(false);
+
+    const resetPlayers = Object.entries(room.players).reduce(
+      (acc, [playerId, player]) => {
+        acc[playerId] = {
+          ...player,
+          handCards: null,
+          ready: false,
+        };
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
+
+    await update(ref(db, `room/${roomId}`), {
+      status: 'waiting',
+      players: resetPlayers,
+      activePlayer: null,
+      turnNumber: null,
+      PreviousCard: null,
+      abandonedCards: null,
+      turnLocks: null,
+      deck: null,
+      cardSent: null,
+      result: null,
+    });
   }
 
   async function handleResult() {
@@ -329,12 +417,13 @@ export default function Playground() {
           }
           button1="Show"
           button2="New Game"
+          button3="Return to Main Menu"
         />
       )}
 
       {rulesVisible && <RulesModal visible={rulesVisible} onClose={closeRules} />}
 
-      {!gameStarted ? (
+      {room?.status === 'waiting' && !endGameVisible && (
         <WaitingModal
           visible={waitingRoomVisible}
           onClose={handleCancel}
@@ -343,7 +432,9 @@ export default function Playground() {
           playerCount={totalPlayers}
           joinedPlayers={joinedPlayers}
         />
-      ) : (
+      )}
+
+      {isGameActive && (
         <PlaygroundScene
           width={width}
           height={height}
@@ -360,8 +451,8 @@ export default function Playground() {
           visualIndexMap={visualIndexMap}
           defaultFont={defaultFont}
           tapGesture={tapGesture}
-          showEndButton={gameStarted}
-          disableEndButton={room?.activePlayer !== myId}
+          showEndButton
+          disableEndButton={room?.activePlayer !== myPlayerId}
           onEndGame={openQuitGame}
           onRules={openRules}        // ← NEW: wires up the Rules button
           myPlayerId={myPlayerId}    // ← NEW: enables the turn pill

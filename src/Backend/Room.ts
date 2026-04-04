@@ -1,63 +1,15 @@
-import { getDatabase, ref, update } from '@react-native-firebase/database';
-import { database } from '../context/Firebase';
+import {
+  getDatabase,
+  ref,
+  runTransaction,
+  update,
+} from '@react-native-firebase/database';
 import { getRoomSnap, UpdateRoomData } from '../services/db.service';
-import { NetworkCard } from './useGameStarted';
-import { Alert } from 'react-native';
+import Snackbar from 'react-native-snackbar';
+import { RoomData } from './schema';
 
-export type TurnLock = {
-  id: number;
-  blockedPriority: number;
-  untilTurn: number;
-};
-
-export type RoomData = {
-  status: 'waiting' | 'playing' | 'ended';
-  roomId: number;
-  playerCount: number;
-  createdAt: string;
-
-  players: Record<string, Player>; // p1, p2, p3...
-
-  abandonedCards?: Record<string, NetworkCard>;
-  deck?: {
-    order: number[];
-  };
-
-  hostUid: string;
-  activePlayer?: string;
-
-  turnLocks?: Record<string, TurnLock>;
-
-  turnNumber?: number;
-
-  PreviousCard?: NetworkCard;
-
-  cardSent?:boolean;
-
-  result?: {
-    winners: string;
-    reason: 'empty-hand' | 'manual-end';
-    endedAt: number;
-    endedBy?: string;
-  };
-};
-
-export type Player = {
-  userId: string;
-  userName: string;
-  connected: boolean;
-  dropped: boolean;
-  handCards: Record<number, NetworkCard>;
-};
 
 const currentTimeString = new Date().toLocaleTimeString();
-
-const room1 = {
-  // roomId: 123456,
-  createdAt: currentTimeString,
-  status: 'waiting',
-  // cards: [],
-};
 
 export async function createRoom(
   uid: string,
@@ -74,6 +26,18 @@ export async function createRoom(
   };
 
   try {
+    const roomData:RoomData|null = await getRoomSnap(roomId);
+
+    if (roomData !== null) {
+      // Alert.alert('');
+      Snackbar.show({
+        text: 'Room already exist',
+        duration: 2000,
+        textColor: 'white',
+        backgroundColor: 'rgba(156, 25, 25, 1)',
+      });
+      return false;
+    }
     await UpdateRoomData(roomId, roomObj);
     return true;
   } catch (error) {
@@ -90,10 +54,16 @@ export const JoinRoom = async (
   const db = getDatabase();
   console.log('Joining room:', roomId);
 
-  const roomData = await getRoomSnap(roomId);
+  const roomData:RoomData|null = await getRoomSnap(roomId);
 
   if (roomData === null) {
-    console.error('Room does not exist');
+    // console.error('Room does not exist');
+    Snackbar.show({
+      text: 'Room does not exist',
+      duration: 2000,
+      textColor: 'white',
+      backgroundColor: 'rgba(156, 25, 25, 1)',
+    });
     return {
       gameStart: false,
       playerCount: 0,
@@ -130,14 +100,12 @@ export const JoinRoom = async (
       userName: username,
       connected: true,
       dropped: false,
+      ready: true,
     },
   };
 
-  // 4️⃣ Determine new room status
   const isNowFull = Object.keys(updatedPlayers).length === roomData.playerCount;
   const newStatus = isNowFull ? 'playing' : roomData.status;
-
-  // 5️⃣ Atomic update
 
   const roomRef = ref(db, `room/${roomId}`);
 
@@ -159,3 +127,62 @@ export const JoinRoom = async (
     };
   }
 };
+export const JoinRoomBot = async (roomId: number) => {
+  const db = getDatabase();
+  console.log('Joining room:', roomId);
+
+  const roomData = await getRoomSnap(roomId);
+
+  if (roomData === null) {
+    // console.error('Room does not exist');
+    Snackbar.show({
+      text: 'Room does not exist',
+      duration: 2000,
+      textColor: 'white',
+      backgroundColor: 'rgba(156, 25, 25, 1)',
+    });
+    return {
+      gameStart: false,
+      playerCount: 0,
+    };
+  }
+
+  const players = roomData.players ?? {};
+
+  const nextIndex = Object.keys(players).length + 1;
+  const position = `p${nextIndex}`;
+
+  const updatedPlayers = {
+    ...players,
+    [position]: {
+      userId: 99999,
+      userName: 'Bot',
+      connected: false,
+      dropped: true,
+    },
+  };
+
+  const isNowFull = Object.keys(updatedPlayers).length === roomData.playerCount;
+  const newStatus = isNowFull ? 'playing' : roomData.status;
+
+  const roomRef = ref(db, `room/${roomId}`);
+
+  try {
+    await update(roomRef, {
+      players: updatedPlayers,
+      status: newStatus,
+    });
+    return {
+      gameStart: true,
+      playerCount: roomData.playerCount,
+    };
+  } catch (error) {
+    console.log('🚀 ~ JoinRoom ~ error:', error);
+
+    return {
+      gameStart: false,
+      playerCount: 0,
+    };
+  }
+};
+

@@ -10,10 +10,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import CreateGameRoomModal from '../Modals/CreateGameRoomModal';
 import JoinGameRoomModal from '../Modals/JoinGameRoomModal';
 import { useUser } from '../context/UserContext';
-import { createRoom, JoinRoom } from '../Backend/Room';
+import { createRoom, JoinRoom, JoinRoomBot } from '../Backend/Room';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigators/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -77,6 +78,7 @@ export default function Home() {
   const [JoinRoomModal, setJoinRoomModal] = useState(false);
   const [playersCount, setPlayersCount] = useState(0);
   const [roomId, setRoomId] = useState(0);
+  const insets = useSafeAreaInsets();
 
   const navigation = useNavigation<NavigationProp>();
   const { user } = useUser();
@@ -99,10 +101,23 @@ export default function Home() {
     ]).start();
   }, []);
 
+  useEffect(() => {
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(titleAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(titleSlide, { toValue: 0, duration: 600, useNativeDriver: true }),
+      ]),
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+      ]),
+    ]).start();
+  }, []);
+
   async function createRoomFunction(roomId: number, totalPlayers: number) {
     setPlayersCount(totalPlayers);
     setRoomId(roomId);
-    if (user?.uid) {
+    if (user?.uid && roomId) {
       const created = await createRoom(user.uid, roomId, totalPlayers);
       if (created) {
         setCreateRoomModal(false);
@@ -113,6 +128,14 @@ export default function Home() {
 
   async function joinRoomFunction(roomId: number) {
     setRoomId(roomId);
+    if (user?.uid && isBot) {
+      const result = await JoinRoomBot(roomId);
+      if (result.gameStart) {
+        setJoinRoomModal(false);
+        setPlayersCount(result.playerCount);
+        navigation.navigate('Playground', { roomid: roomId, playerCount: 2 });
+      }
+    }
     if (user?.uid) {
       const result = await JoinRoom(roomId, user.uid, user.username);
       if (result.gameStart) {
@@ -229,7 +252,7 @@ export default function Home() {
         {/* Bottom version tag */}
         <Text style={styles.versionTag}>v1.0  ·  2–6 Players</Text>
       </View>
-    </>
+    </ImageBackground>
   );
 }
 

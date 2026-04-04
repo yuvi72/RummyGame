@@ -21,7 +21,7 @@ type CardData = {
 export default function CardCreation() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const CardFaces2 = useCard();
+  const CardFaces = useCard();
 
   // --- Dimensions ---
   const cardWidth = width * 0.12;

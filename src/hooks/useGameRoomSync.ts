@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { playerId } from '../Screens/Playground';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema';
 import { NetworkCard } from '../Backend/useGameStarted';
 import {
   getDatabase,
@@ -32,7 +32,7 @@ export default function useGameRoomSync({
 
   const [room, setRoom] = useState<RoomData | null>(null);
   const [playersCount, setPlayersCount] = useState(initialPlayersCount);
-  const [gameStarted, setGameStarted] = useState(false);
+  // const [gameStarted, setGameStarted] = useState(false);
 
   const myPlayerId = useMemo<playerId | null>(() => {
     if (!room?.players || !user?.uid) return null;
@@ -118,7 +118,7 @@ export default function useGameRoomSync({
       await update(roomRef, updates);
       hasDealtRef.current = true;
       console.log('[Deal] Cards dealt successfully');
-      console.log('🚀 ~ dealCardsHostOnly ~ setGameStarted:', gameStarted);
+      // console.log('🚀 ~ dealCardsHostOnly ~ setGameStarted:', gameStarted);
     } catch (err) {
       console.error('[Deal] Failed:', err);
       hasDealtRef.current = false;
@@ -126,9 +126,8 @@ export default function useGameRoomSync({
   }
 
   useEffect(() => {
-    if (!room) return;
-    if (room.deck != null) return;
-    if (!room.abandonedCards) return;
+   if (!room?.abandonedCards || room.deck) return;
+
 
     const rebuildDeck = async () => {
       const cards = Object.values(room.abandonedCards || [])
@@ -164,10 +163,19 @@ export default function useGameRoomSync({
           ? Object.keys(roomData.players).length
           : 0;
 
+        const hasAnyHandCards = Object.values(roomData.players ?? {}).some(
+          (player: any) => Object.keys(player?.handCards ?? {}).length > 0,
+        );
+
+        if (!hasAnyHandCards) {
+          hasDealtRef.current = false;
+        }
+
         if (
           roomData.status === 'playing' &&
           roomData.hostUid === user?.uid &&
-          !roomData.players.p1.handcards &&
+          !hasAnyHandCards &&
+          // !roomData.players.p1.handcards &&
           !hasDealtRef.current &&
           playerCount === roomData.playerCount
         ) {
@@ -178,9 +186,9 @@ export default function useGameRoomSync({
           dealCardsHostOnly(roomData, roomRef);
         }
 
-        if (roomData?.players?.p1?.handCards && roomData?.deck) {
-          setGameStarted(prev => (!prev ? true : prev));
-        }
+        // if (roomData?.players?.p1?.handCards && roomData?.deck) {
+        //   setGameStarted(prev => (!prev ? true : prev));
+        // }
 
         setRoom(roomData);
       }
@@ -251,8 +259,8 @@ export default function useGameRoomSync({
   return {
     room,
     myPlayerId,
-    gameStarted,
-    setGameStarted,
+    // gameStarted,
+    // setGameStarted,
     playersCount,
     setPlayersCount,
     joinedPlayers,

@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth'; // Import globally
+import Snackbar from 'react-native-snackbar';
 
 export const handleSignUp = async (
   username: string,
@@ -26,7 +27,14 @@ export const handleSignUp = async (
     return uid;
   } catch (error: any) {
     if (error.code === 'auth/email-already-in-use') {
-      Alert.alert('That email address is already in use!');
+      Snackbar.show({
+        text: 'That email address is already in use!',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+
+      // Alert.alert('That email address is already in use!');
     }
     console.error(error);
   }
@@ -47,12 +55,26 @@ export const handleLogin = async (email: string, password: string) => {
 
     if (userDoc.exists) {
       const userData = userDoc.data();
-      console.log("🚀 ~ handleLogin ~ userData:", userData)
-      console.log('Welcome back, ' + userData?.username);
+      // console.log("🚀 ~ handleLogin ~ userData:", userData)
+      // console.log('Welcome back, ' + userData?.username);
 
-      return userData;
+      const finalUser = {
+        uid:uid,
+        username:username,
+        ...userData
+      };
+      console.log(`welcome back ${finalUser.username} ji`);
+      return finalUser;
     }
   } catch (error) {
-    Alert.alert('Invalid email or password');
+     Snackbar.show({
+        text: 'Invalid email or password',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#DC2626',
+      });
+
+    
+    
   }
 };

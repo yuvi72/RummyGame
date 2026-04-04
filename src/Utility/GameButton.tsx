@@ -1,11 +1,12 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet, Platform } from 'react-native';
+import { Pressable, Text, StyleSheet, Platform, View } from 'react-native';
 
 type GameButtonProps = {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   danger?: boolean;
+  variant?: 'primary' | 'ghost' | 'danger';
 };
 
 export function GameButton({
@@ -13,21 +14,36 @@ export function GameButton({
   onPress,
   disabled = false,
   danger = false,
+  variant,
 }: GameButtonProps) {
+  const resolvedVariant = variant ?? (danger ? 'danger' : 'primary');
+
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      // Using android_ripple for better native feel
-      android_ripple={{ color: 'rgba(255,255,255,0.1)' }}
+      android_ripple={{ color: 'rgba(255,255,255,0.08)' }}
       style={({ pressed }) => [
         styles.button,
-        danger ? styles.danger : styles.primary,
+        resolvedVariant === 'primary' && styles.primary,
+        resolvedVariant === 'danger' && styles.danger,
+        resolvedVariant === 'ghost' && styles.ghost,
         disabled && styles.disabled,
         pressed && !disabled && styles.pressed,
       ]}
     >
-      <Text style={[styles.text, disabled && styles.disabledText]}>
+      {/* Inner highlight line at top */}
+      {!disabled && resolvedVariant === 'primary' && (
+        <View style={styles.topHighlight} pointerEvents="none" />
+      )}
+      <Text
+        style={[
+          styles.text,
+          resolvedVariant === 'danger' && styles.dangerText,
+          resolvedVariant === 'ghost' && styles.ghostText,
+          disabled && styles.disabledText,
+        ]}
+      >
         {title}
       </Text>
     </Pressable>
@@ -36,58 +52,90 @@ export function GameButton({
 
 const styles = StyleSheet.create({
   button: {
-    height: 52, // Slightly taller for better touch targets
-    borderRadius: 12,
+    height: 56,
+    width: '100%',
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    marginVertical: 6,
+    paddingHorizontal: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+
+  primary: {
+    backgroundColor: '#1a1a24',
     borderWidth: 1,
+    borderColor: '#2d2d3e',
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
+        shadowColor: '#4ade80',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
       },
-      android: {
-        elevation: 4,
-      },
+      android: { elevation: 4 },
     }),
   },
 
-  // Default "Join/Create Room" style
-  primary: {
-    backgroundColor: '#27272a', // Zinc-800
-    borderColor: '#3f3f46', // Zinc-700
+  danger: {
+    backgroundColor: '#1a0808',
+    borderWidth: 1,
+    borderColor: '#7f1d1d',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#ef4444',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+      },
+      android: { elevation: 3 },
+    }),
   },
 
-  // "End Turn / Quit" style
-  danger: {
-    backgroundColor: '#7f1d1d', // Deep Red (Darker, more premium)
-    borderColor: '#b91c1c', 
+  ghost: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#2d2d3e',
+  },
+
+  topHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 1,
   },
 
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }], // Visual feedback of "pressing down"
+    opacity: 0.8,
+    transform: [{ scale: 0.975 }],
   },
 
   disabled: {
-    backgroundColor: '#18181b',
-    borderColor: '#27272a',
-    opacity: 0.5,
+    backgroundColor: '#111118',
+    borderColor: '#1e1e26',
+    opacity: 0.45,
   },
 
   text: {
-    color: '#f4f4f5',
-    fontSize: 16,
+    color: '#e4e4f0',
+    fontSize: 15,
     fontWeight: '700',
-    textTransform: 'uppercase', // Consistent with the gaming modals
-    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+  },
+
+  dangerText: {
+    color: '#fca5a5',
+  },
+
+  ghostText: {
+    color: '#71717a',
   },
 
   disabledText: {
-    color: '#52525b',
+    color: '#3f3f46',
   },
 });

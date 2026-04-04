@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { getDatabase, ref, update } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { Card, useDeck } from '../constants/cardTypes';
 import { getHandForPlayer } from '../Utility/getPlayerHands';
 import { getNextHandIndex } from '../Utility/getNextHandIndex';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema'; 
 import { playerId } from '../Screens/Playground';
 
 type Params = {
@@ -43,11 +43,13 @@ export default function useGameModals({ room }: Params) {
 
   const openRules = () => setRulesVisible(true);   // ← NEW
   const closeRules = () => setRulesVisible(false);
+  const openRules = () => setRulesVisible(true);
 
   const openQuitGame = () => setQuitGameVisible(true);
   const closeQuitGame = () => setQuitGameVisible(false);
 
   const closeEndGame = () => setEndGameVisible(false);
+  const openEndGame = () => setEndGameVisible(true);
 
   const resetAllModals = () => {
     setWaitingRoomVisible(false);
@@ -66,9 +68,11 @@ export default function useGameModals({ room }: Params) {
 
     openRules,     // ← newly exported
     closeRules,
+    openRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
+    openEndGame,
     resetAllModals,
     closeWaitingModal,
   };

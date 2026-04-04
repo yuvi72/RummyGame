@@ -1,62 +1,63 @@
-import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  ActivityIndicator,
-} from 'react-native';
+import React from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 type RulesModalProps = {
   visible: boolean;
   onClose: () => void;
 };
 
-export default function RulesModal({ visible, onClose }: RulesModalProps) {
-  // Assuming roomId logic might be expanded later, keeping as is.
-  const [roomId, setRoomId] = useState(0);
+const RULES = [
+  { num: '1', text: 'You must draw a card from the deck or from the discard pile before discarding.' },
+  { num: '2', text: 'You can only pick or discard one card per turn.' },
+  { num: '3', text: 'If you pick from the discard pile, you must wait until your next turn to play that card (or others of the same value).' },
+  { num: '4', text: 'A card picked from the discard pile cannot be used as your last discard in the same turn.' },
+  { num: '5', text: 'Cards of the same value can all be discarded together in one turn.' },
+  { num: '6', text: 'Highlighted cards indicate whose turn it currently is.' },
+  { num: '7', text: 'The player who empties their hand first — or has the lowest total value when the game ends — wins.' },
+];
 
+export default function RulesModal({ visible, onClose }: RulesModalProps) {
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="fade"
-      statusBarTranslucent
-    >
+    <Modal transparent visible={visible} animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.modal}>
+          <View style={styles.headerBar} />
 
+          {/* Header */}
+          <View style={styles.titleRow}>
+            <Text style={styles.suitIcon}>♠</Text>
+            <Text style={styles.title}>Rules</Text>
+            <Text style={styles.suitIcon}>♠</Text>
+          </View>
+          <Text style={styles.subtitle}>How to play Rummy</Text>
 
-          <Text style={styles.title}>Rules</Text>
-          <Text style={styles.subtext}>
-            1. You must take a card from the deck or from the previous cards
-            before sending a card.{'\n'}
-            2. You can pick or send only one card at a time.{'\n'}
-            3. If you pick a card from previous cards, you must wait until the
-            next turn to send that card or other cards of the same priority.
-            {'\n'}
-            4. A card picked from previous cards cannot be used as the last card
-            in the same turn.{'\n'}
-            5. All cards of the same priority can be sent at once.{'\n'}
-            6. Highlighted cards denotes turn.{'\n'}
-            7. The player who finishes their hand first or has the lowest total
-            priority sum when the game ends wins the game.
-          </Text>
-
-          {/* Divider Line (Optional) */}
           <View style={styles.divider} />
 
-          {/* Actions */}
-          <View style={styles.actions}>
-            <Pressable
-              style={[styles.btn, styles.cancelBtn]}
-              onPress={onClose}
-              android_ripple={{ color: '#3f3f46' }}
-            >
-              <Text style={styles.cancelText}>Close</Text>
-            </Pressable>
-          </View>
+          {/* Rules list */}
+          <ScrollView
+            style={styles.rulesList}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 4 }}
+          >
+            {RULES.map((rule) => (
+              <View key={rule.num} style={styles.ruleRow}>
+                <View style={styles.ruleNumber}>
+                  <Text style={styles.ruleNumberText}>{rule.num}</Text>
+                </View>
+                <Text style={styles.ruleText}>{rule.text}</Text>
+              </View>
+            ))}
+          </ScrollView>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.8 }]}
+            onPress={onClose}
+            android_ripple={{ color: '#3f3f46' }}
+          >
+            <Text style={styles.closeBtnText}>Got it</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -66,83 +67,107 @@ export default function RulesModal({ visible, onClose }: RulesModalProps) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)', // Slightly darker for better focus
+    backgroundColor: 'rgba(0,0,0,0.88)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modal: {
-    width: '85%',
-    maxWidth: 340,
-    backgroundColor: '#18181b', // Zinc-900
-    borderRadius: 20, // Softer corners
+    width: '88%',
+    maxWidth: 360,
+    maxHeight: '80%',
+    backgroundColor: '#111117',
+    borderRadius: 28,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#27272a',
-    // Shadows for depth
+    borderColor: '#2d2d35',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.35,
+    shadowRadius: 28,
+    elevation: 12,
   },
-  indicatorContainer: {
+  headerBar: {
+    width: 36,
+    height: 3,
+    backgroundColor: '#27272a',
+    borderRadius: 2,
+    alignSelf: 'center',
     marginBottom: 20,
+  },
+  titleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 60,
-    width: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(34, 197, 94, 0.1)', // Subtle green glow behind spinner
-    alignSelf: 'center',
+    gap: 10,
+    marginBottom: 4,
+  },
+  suitIcon: {
+    fontSize: 16,
+    color: '#4ade80',
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#f4f4f5',
-    textAlign: 'center',
-    marginBottom: 8,
+    letterSpacing: 1,
   },
-  subtext: {
-    fontSize: 14,
-    color: '#a1a1aa', // Zinc-400
+  subtitle: {
+    fontSize: 12,
+    color: '#3f3f46',
     textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 20,
+    letterSpacing: 1,
+    fontWeight: '600',
+    marginBottom: 18,
   },
   divider: {
     height: 1,
-    backgroundColor: '#27272a',
-    marginBottom: 20,
-    width: '100%',
+    backgroundColor: '#1e1e26',
+    marginVertical: 16,
   },
-  actions: {
+  rulesList: {
+    maxHeight: 320,
+  },
+  ruleRow: {
     flexDirection: 'row',
-    gap: 12, // Modern spacing (check React Native version, use marginLeft on child if < 0.71)
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+    gap: 12,
   },
-  btn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtn: {
-    backgroundColor: '#27272a', // Zinc-800
+  ruleNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(74, 222, 128, 0.1)',
     borderWidth: 1,
-    borderColor: '#3f3f46',
+    borderColor: 'rgba(74, 222, 128, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+    marginTop: 1,
   },
-  cancelText: {
-    color: '#e4e4e7',
+  ruleNumberText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#4ade80',
+  },
+  ruleText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#a1a1aa',
+    lineHeight: 20,
+  },
+  closeBtn: {
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    backgroundColor: '#1a1a24',
+    borderWidth: 1,
+    borderColor: '#2d2d35',
+  },
+  closeBtnText: {
+    color: '#d4d4d8',
     fontSize: 15,
-    fontWeight: '500',
-  },
-  primaryBtn: {
-    backgroundColor: '#22c55e', // Green-500
-  },
-  primaryText: {
-    color: '#052e16',
-    fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });

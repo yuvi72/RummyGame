@@ -91,7 +91,10 @@ export default function useCardAnimations({
     card.faceup.value = false;
   };
 
+
+
   useEffect(() => {
+
     logicalCards.forEach(lc => {
       const card = cards.find(c => c.meta.id === lc.id);
       if (!card) return;
@@ -113,6 +116,7 @@ export default function useCardAnimations({
   }, [logicalCards, revealAllCards, myPlayerId]);
 
   useEffect(() => {
+
     const isInitialDeal = room?.status === 'playing' && room?.turnNumber === 0;
 
     logicalCards.forEach(lc => {

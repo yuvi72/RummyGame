@@ -17,7 +17,7 @@ import {
 
 import Card from './Card';
 import { CardData } from '../Screens/Playground';
-import { RoomData } from '../Backend/Room';
+import { RoomData } from '../Backend/schema';
 import { CardLayout } from '../hooks/useCardLayout';
 
 type PlaygroundSceneProps = {
@@ -137,6 +137,28 @@ export default function PlaygroundScene({
   onRules,
   myPlayerId,
 }: PlaygroundSceneProps) {
+  // Pulse animation for active-turn badge
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  const isMyTurn = myPlayerId && room?.activePlayer === myPlayerId;
+  const activePlayerName = room?.activePlayer
+    ? room.players[room.activePlayer]?.userName
+    : null;
+
+  useEffect(() => {
+    if (isMyTurn) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.08, duration: 700, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+        ])
+      ).start();
+    } else {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(1);
+    }
+  }, [isMyTurn]);
+
   return (
     <View style={{ width, height, backgroundColor: '#0f0f11' }}>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -146,14 +168,7 @@ export default function PlaygroundScene({
             <Group>
               <Rect x={0} y={0} width={width} height={height} color="#0f0f11" />
               {bg && (
-                <Image
-                  image={bg}
-                  x={0}
-                  y={0}
-                  width={width}
-                  height={height}
-                  fit="cover"
-                />
+                <Image image={bg} x={0} y={0} width={width} height={height} fit="cover" />
               )}
             </Group>
 
@@ -239,6 +254,7 @@ export default function PlaygroundScene({
             </Group>
           </Canvas>
         </GestureDetector>
+      </GestureHandlerRootView>
 
         {/* ── Native HUD overlay ───────────────────────────────────────────── */}
 
