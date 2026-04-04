@@ -2,14 +2,11 @@ import {
   StyleSheet,
   Text,
   View,
-  ImageBackground,
-  StatusBar,
-  Dimensions,
+  Pressable,
   Animated,
-  TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
-import { GameButton } from '../Utility/GameButton';
 import CreateGameRoomModal from '../Modals/CreateGameRoomModal';
 import JoinGameRoomModal from '../Modals/JoinGameRoomModal';
 import { useUser } from '../context/UserContext';
@@ -21,12 +18,61 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
-const { width } = Dimensions.get('window');
+// ─── Decorative card suit badge ──────────────────────────────────────────────
+function SuitBadge({
+  suit,
+  style,
+  red = false,
+}: {
+  suit: string;
+  style?: object;
+  red?: boolean;
+}) {
+  return (
+    <View style={[decorStyles.badge, style]}>
+      <Text style={[decorStyles.badgeText, red && decorStyles.badgeRed]}>
+        {suit}
+      </Text>
+    </View>
+  );
+}
 
-const BG_IMAGE = {
-  uri: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=2070&auto=format&fit=crop',
-};
+// ─── Primary button ───────────────────────────────────────────────────────────
+function HomeButton({
+  title,
+  subtitle,
+  onPress,
+  variant = 'primary',
+}: {
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary';
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
 
+  const onPressIn = () =>
+    Animated.spring(scale, { toValue: 0.96, useNativeDriver: true }).start();
+  const onPressOut = () =>
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start();
+
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        android_ripple={{ color: 'rgba(34,197,94,0.12)' }}
+        style={[btnStyles.base, variant === 'primary' ? btnStyles.primary : btnStyles.secondary]}
+      >
+        <Text style={btnStyles.title}>{title}</Text>
+        <Text style={btnStyles.subtitle}>{subtitle}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
 export default function Home() {
   const [CreateRoomModal, setCreateRoomModal] = useState(false);
   const [JoinRoomModal, setJoinRoomModal] = useState(false);
@@ -34,13 +80,26 @@ export default function Home() {
   const [roomId, setRoomId] = useState(0);
   const insets = useSafeAreaInsets();
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(40)).current;
-  const titleAnim = useRef(new Animated.Value(0)).current;
-  const titleSlide = useRef(new Animated.Value(-20)).current;
-
   const navigation = useNavigation<NavigationProp>();
   const { user } = useUser();
+  const { width } = useWindowDimensions();
+
+  // Entrance animations
+  const titleOpacity = useRef(new Animated.Value(0)).current;
+  const titleY = useRef(new Animated.Value(-20)).current;
+  const cardOpacity = useRef(new Animated.Value(0)).current;
+  const btnOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.stagger(120, [
+      Animated.parallel([
+        Animated.timing(titleOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(titleY, { toValue: 0, duration: 500, useNativeDriver: true }),
+      ]),
+      Animated.timing(cardOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+      Animated.timing(btnOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+    ]).start();
+  }, []);
 
   useEffect(() => {
     Animated.sequence([
@@ -67,21 +126,7 @@ export default function Home() {
     }
   }
 
-  async function singlePlayerFunction() {
-    if (!user?.uid) return;
-    const userHash = user.uid.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0);
-    const uniqueRoomId = parseInt(`${userHash}${Math.floor(Math.random() * 100)}${Date.now().toString().slice(-3)}`);
-    const totalPlayers = 2;
-    const created = await createRoom(user.uid, uniqueRoomId, totalPlayers);
-    if (created) {
-      setRoomId(uniqueRoomId);
-      setPlayersCount(totalPlayers);
-      await joinRoomFunction(uniqueRoomId);
-      await joinRoomFunction(uniqueRoomId, true);
-    }
-  }
-
-  async function joinRoomFunction(roomId: number, isBot?: boolean) {
+  async function joinRoomFunction(roomId: number) {
     setRoomId(roomId);
     if (user?.uid && isBot) {
       const result = await JoinRoomBot(roomId);
@@ -96,234 +141,313 @@ export default function Home() {
       if (result.gameStart) {
         setJoinRoomModal(false);
         setPlayersCount(result.playerCount);
-        navigation.navigate('Playground', { roomid: roomId, playerCount: result.playerCount });
+        navigation.navigate('Playground', {
+          roomid: roomId,
+          playerCount: result.playerCount,
+        });
       }
     }
   }
 
   return (
-    <ImageBackground
-      source={BG_IMAGE}
-      style={styles.backgroundImage}
-      blurRadius={4}
-      resizeMode="cover"
-    >
-      {/* Dark overlay for better readability */}
-      <View style={styles.overlay} />
+    <>
+      {/* ── Modals ── */}
+      {CreateRoomModal && (
+        <CreateGameRoomModal
+          visible={CreateRoomModal}
+          onClose={() => setCreateRoomModal(false)}
+          onProceed={(id, count) => createRoomFunction(id, count)}
+          heading="Create Room"
+          button1="Cancel"
+          button2="Create"
+        />
+      )}
+      {JoinRoomModal && (
+        <JoinGameRoomModal
+          visible={JoinRoomModal}
+          onClose={() => setJoinRoomModal(false)}
+          onProceed={id => joinRoomFunction(id)}
+          heading="Join Room"
+          button1="Cancel"
+          button2="Join"
+        />
+      )}
 
-      <StatusBar barStyle="light-content" />
-      <View
-        style={[
-          styles.container,
-          {
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom + 16,
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-          },
-        ]}
-      >
-        {CreateRoomModal && (
-          <CreateGameRoomModal
-            visible={CreateRoomModal}
-            onClose={() => setCreateRoomModal(false)}
-            onProceed={(roomId, totalPlayers) => createRoomFunction(roomId, totalPlayers)}
-            heading="Create Room"
-            button1="Cancel"
-            button2="Create"
-          />
-        )}
-        {JoinRoomModal && (
-          <JoinGameRoomModal
-            visible={JoinRoomModal}
-            onClose={() => setJoinRoomModal(false)}
-            onProceed={roomId => joinRoomFunction(roomId)}
-            heading="Join Room"
-            button1="Cancel"
-            button2="Join"
-          />
-        )}
+      {/* ── Screen ── */}
+      <View style={styles.screen}>
+        {/* Decorative corner suits */}
+        <SuitBadge suit="♠" style={styles.cornerTL} />
+        <SuitBadge suit="♥" style={styles.cornerTR} red />
+        <SuitBadge suit="♦" style={styles.cornerBL} red />
+        <SuitBadge suit="♣" style={styles.cornerBR} />
 
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <View style={styles.userBadge}>
-            <Text style={styles.userBadgeIcon}>♠</Text>
-            <Text style={styles.userBadgeText}>{user?.username || 'Player'}</Text>
-          </View>
-        </View>
+        {/* Subtle grid-line background overlay */}
+        <View style={styles.gridOverlay} pointerEvents="none" />
 
-        {/* Center: Logo */}
-        <View style={styles.center}>
-          <Animated.View
-            style={{
-              opacity: titleAnim,
-              transform: [{ translateY: titleSlide }],
-              alignItems: 'center',
-            }}
-          >
-            {/* Suit row */}
-            <View style={styles.suitRow}>
-              <Text style={styles.suitBlack}>♠</Text>
-              <Text style={styles.suitRed}>♥</Text>
-              <Text style={styles.suitRed}>♦</Text>
-              <Text style={styles.suitBlack}>♣</Text>
-            </View>
-
-            <Text style={styles.titleMain}>RUMMY</Text>
-            <View style={styles.titleUnderline} />
-            <Text style={styles.titleSub}>CARD GAME</Text>
-          </Animated.View>
-        </View>
-
-        {/* Bottom: Buttons */}
+        {/* ── Title block ── */}
         <Animated.View
           style={[
-            styles.buttonSection,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }],
-            },
+            styles.titleBlock,
+            { opacity: titleOpacity, transform: [{ translateY: titleY }] },
           ]}
         >
-          {/* Panel */}
-          <View style={styles.panel}>
-            <View style={styles.panelHeader}>
-              <View style={styles.panelDot} />
-              <Text style={styles.panelTitle}>Choose Mode</Text>
-              <View style={styles.panelDot} />
-            </View>
-
-            <View style={styles.buttonWrapper}>
-              <GameButton title="Single Player" onPress={singlePlayerFunction} />
-            </View>
-            <View style={styles.buttonWrapper}>
-              <GameButton title="Create Room" onPress={() => setCreateRoomModal(true)} />
-            </View>
-            <View style={styles.buttonWrapper}>
-              <GameButton title="Join Room" onPress={() => setJoinRoomModal(true)} />
-            </View>
+          <View style={styles.suitRow}>
+            {['♠', '♥', '♦', '♣'].map((s, i) => (
+              <Text key={i} style={[styles.miniSuit, (i === 1 || i === 2) && styles.miniSuitRed]}>
+                {s}
+              </Text>
+            ))}
           </View>
+
+          <Text style={styles.gameTitle}>RUMMY</Text>
+          <View style={styles.titleUnderline} />
+          <Text style={styles.tagline}>Deal · Draw · Dominate</Text>
         </Animated.View>
+
+        {/* ── Card art row ── */}
+        <Animated.View style={[styles.cardArtRow, { opacity: cardOpacity }]}>
+          {[
+            { label: 'A', suit: '♠', red: false },
+            { label: 'K', suit: '♥', red: true },
+            { label: 'Q', suit: '♦', red: true },
+            { label: 'J', suit: '♣', red: false },
+          ].map(({ label, suit, red }, i) => (
+            <View
+              key={i}
+              style={[
+                styles.miniCard,
+                i % 2 === 1 && styles.miniCardShifted,
+              ]}
+            >
+              <Text style={[styles.miniCardRank, red && styles.redText]}>{label}</Text>
+              <Text style={[styles.miniCardSuit, red && styles.redText]}>{suit}</Text>
+            </View>
+          ))}
+        </Animated.View>
+
+        {/* ── User greeting ── */}
+        {user?.username ? (
+          <Animated.Text style={[styles.greeting, { opacity: btnOpacity }]}>
+            Welcome back,{' '}
+            <Text style={styles.greetingName}>{user.username}</Text>
+          </Animated.Text>
+        ) : null}
+
+        {/* ── Buttons ── */}
+        <Animated.View style={[styles.btnGroup, { opacity: btnOpacity }]}>
+          <HomeButton
+            title="JOIN ROOM"
+            subtitle="Enter with a Room ID"
+            onPress={() => setJoinRoomModal(true)}
+            variant="secondary"
+          />
+          <HomeButton
+            title="CREATE ROOM"
+            subtitle="Host a new game"
+            onPress={() => setCreateRoomModal(true)}
+            variant="primary"
+          />
+        </Animated.View>
+
+        {/* Bottom version tag */}
+        <Text style={styles.versionTag}>v1.0  ·  2–6 Players</Text>
       </View>
     </ImageBackground>
   );
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────────────
+const ACCENT = '#22c55e';
+const BG = '#0f0f11';
+const SURFACE = '#18181b';
+
 const styles = StyleSheet.create({
-  backgroundImage: {
+  screen: {
     flex: 1,
-    width: '100%',
-    backgroundColor: '#070a0f',
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(6, 8, 15, 0.75)',
-  },
-  container: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  topBar: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-  },
-  userBadge: {
-    flexDirection: 'row',
+    backgroundColor: BG,
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  userBadgeIcon: {
-    fontSize: 14,
-    color: '#4ade80',
-  },
-  userBadgeText: {
-    color: '#d4d4d8',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  center: {
-    flex: 1,
     justifyContent: 'center',
+    paddingHorizontal: 28,
+  },
+
+  // ── Corner suit badges ──
+  cornerTL: { position: 'absolute', top: 48, left: 24 },
+  cornerTR: { position: 'absolute', top: 48, right: 24 },
+  cornerBL: { position: 'absolute', bottom: 48, left: 24 },
+  cornerBR: { position: 'absolute', bottom: 48, right: 24 },
+
+  // ── Subtle grid overlay ──
+  gridOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.03,
+    backgroundColor: 'transparent',
+    // Achieve grid with border-based trick
+    borderWidth: 40,
+    borderColor: '#ffffff',
+  },
+
+  // ── Title block ──
+  titleBlock: {
     alignItems: 'center',
+    marginBottom: 32,
   },
   suitRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     marginBottom: 12,
   },
-  suitBlack: {
-    fontSize: 28,
-    color: '#4ade80',
+  miniSuit: {
+    fontSize: 18,
+    color: '#52525b',
   },
-  suitRed: {
-    fontSize: 28,
-    color: '#f87171',
+  miniSuitRed: {
+    color: '#7f1d1d',
   },
-  titleMain: {
+  gameTitle: {
     fontSize: 64,
     fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: 10,
-    textShadowColor: 'rgba(74, 222, 128, 0.3)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 20,
-  },
-  titleUnderline: {
-    width: 60,
-    height: 2,
-    backgroundColor: '#4ade80',
-    borderRadius: 1,
-    marginVertical: 10,
-    shadowColor: '#4ade80',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 6,
-  },
-  titleSub: {
-    fontSize: 13,
-    color: '#52525b',
-    letterSpacing: 6,
-    fontWeight: '700',
-  },
-  buttonSection: {
-    paddingHorizontal: 24,
-  },
-  panel: {
-    backgroundColor: 'rgba(14, 14, 20, 0.92)',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.1)',
-  },
-  panelHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginBottom: 16,
-  },
-  panelDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#27272a',
-  },
-  panelTitle: {
-    fontSize: 11,
-    color: '#3f3f46',
-    letterSpacing: 2.5,
-    fontWeight: '700',
+    color: '#f4f4f5',
+    letterSpacing: 14,
     textTransform: 'uppercase',
   },
-  buttonWrapper: {
-    marginBottom: 10,
+  titleUnderline: {
+    width: 80,
+    height: 3,
+    backgroundColor: ACCENT,
+    borderRadius: 2,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  tagline: {
+    fontSize: 13,
+    color: '#52525b',
+    letterSpacing: 4,
+    textTransform: 'uppercase',
+  },
+
+  // ── Mini card art ──
+  cardArtRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: 36,
+    gap: 0,
+  },
+  miniCard: {
+    width: 52,
+    height: 74,
+    backgroundColor: '#fafafa',
+    borderRadius: 7,
+    marginHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  miniCardShifted: {
+    transform: [{ translateY: -8 }],
+  },
+  miniCardRank: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#18181b',
+    lineHeight: 26,
+  },
+  miniCardSuit: {
+    fontSize: 14,
+    color: '#18181b',
+    lineHeight: 16,
+  },
+  redText: {
+    color: '#dc2626',
+  },
+
+  // ── Greeting ──
+  greeting: {
+    fontSize: 14,
+    color: '#71717a',
+    marginBottom: 24,
+    letterSpacing: 0.3,
+  },
+  greetingName: {
+    color: ACCENT,
+    fontWeight: '700',
+  },
+
+  // ── Button group ──
+  btnGroup: {
+    width: '100%',
+    gap: 12,
+    marginBottom: 32,
+  },
+
+  // ── Version tag ──
+  versionTag: {
+    position: 'absolute',
+    bottom: 24,
+    fontSize: 11,
+    color: '#3f3f46',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+});
+
+// ── Decorator badge styles ──
+const decorStyles = StyleSheet.create({
+  badge: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: SURFACE,
+    borderWidth: 1,
+    borderColor: '#27272a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontSize: 18,
+    color: '#52525b',
+  },
+  badgeRed: {
+    color: '#7f1d1d',
+  },
+});
+
+// ── Home button styles ──
+const btnStyles = StyleSheet.create({
+  base: {
+    width: '100%',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  primary: {
+    backgroundColor: ACCENT,
+    borderColor: '#16a34a',
+    shadowColor: ACCENT,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  secondary: {
+    backgroundColor: SURFACE,
+    borderColor: '#3f3f46',
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#f4f4f5',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: 'rgba(244,244,245,0.45)',
+    letterSpacing: 0.3,
   },
 });
