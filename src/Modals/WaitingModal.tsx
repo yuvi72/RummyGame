@@ -1,13 +1,19 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { RoomData } from '../Backend/schema'; 
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  Animated,
+} from 'react-native';
+import { RoomData } from '../Backend/schema';
 
 type WaitingModalProps = {
   visible: boolean;
   room: RoomData;
   myPlayerId: string | null;
   isHost: boolean | null;
-
   onLeave: () => void;
   onToggleReady: (value: boolean) => void;
   onStartGame: () => void;
@@ -22,146 +28,119 @@ export default function WaitingModal({
   onToggleReady,
   onStartGame,
 }: WaitingModalProps) {
-  // Animation for the pulsing glow effect
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  if (!room) return null;
+  useEffect(() => {
+    if (visible) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.15, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        ])
+      ).start();
+    } else {
+      pulseAnim.setValue(1);
+    }
+  }, [visible]);
+
+  if (!room || !myPlayerId) return null;
 
   const players = Object.entries(room.players ?? {});
   const activePlayers = players.filter(([_, p]) => !p.dropped && p.connected);
+  const joinedCount = activePlayers.length;
+  const totalCount = room.playerCount;
 
   const allReady =
     activePlayers.length === room.playerCount &&
-    activePlayers.every(([key, p]) => {
+    activePlayers.every(([_, p]) => {
       const isHostPlayer = p.userId === room.hostUid;
       return isHostPlayer ? true : p.ready;
     });
 
-  if (!myPlayerId) {
-    console.log('my player id does not exist');
-    return null;
-  }
-
   const me = room.players[myPlayerId];
 
-  // useEffect(() => {
-  //   if (visible) {
-  //     Animated.loop(
-  //       Animated.sequence([
-  //         Animated.timing(pulseAnim, {
-  //           toValue: 1.2,
-  //           duration: 1000,
-  //           easing: Easing.inOut(Easing.ease),
-  //           useNativeDriver: true,
-  //         }),
-  //         Animated.timing(pulseAnim, {
-  //           toValue: 1,
-  //           duration: 1000,
-  //           easing: Easing.inOut(Easing.ease),
-  //           useNativeDriver: true,
-  //         }),
-  //       ]),
-  //     ).start();
-  //   } else {
-  //     pulseAnim.setValue(1);
-  //   }
-  // }, [visible]);
-
-  // Render visual dots for player count (e.g., ● ● ○ ○)
-
-  // const renderPlayerSlots = () => {
-  //   const slots = [];
-  //   for (let i = 0; i < playerCount; i++) {
-  //     const isFilled = i < joinedPlayers;
-  //     slots.push(
-  //       <View
-  //         key={i}
-  //         style={[
-  //           styles.slotDot,
-  //           isFilled ? styles.slotFilled : styles.slotEmpty,
-  //         ]}
-  //       />,
-  //     );
-  //   }
-  //   return <View style={styles.slotsContainer}>{slots}</View>;
-  // };
+  // Player slot dots
+  const renderSlots = () => {
+    const slots = [];
+    for (let i = 0; i < totalCount; i++) {
+      const filled = i < joinedCount;
+      slots.push(
+        <View key={i} style={[styles.slotDot, filled ? styles.slotFilled : styles.slotEmpty]}>
+          {filled && <View style={styles.slotInner} />}
+        </View>
+      );
+    }
+    return slots;
+  };
 
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="fade"
-      statusBarTranslucent
-    >
+    <Modal transparent visible={visible} animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          {/* Header Line (consistent with other modals) */}
           <View style={styles.headerBar} />
 
-          {/* Animated Spinner Container */}
-          {/* <View style={styles.animationWrapper}>
-            <Animated.View
-              style={[
-                styles.pulseCircle,
-                {
-                  transform: [{ scale: pulseAnim }],
-                },
-              ]}
-            />
-            <View style={styles.spinnerCenter}>
-              <ActivityIndicator size="large" color="#4ade80" />
+          {/* Pulse indicator */}
+          <View style={styles.pulseWrapper}>
+            <Animated.View style={[styles.pulseRing, { transform: [{ scale: pulseAnim }] }]} />
+            <View style={styles.pulseCenter}>
+              <Text style={styles.pulseSuit}>♠</Text>
             </View>
-          </View> */}
+          </View>
 
           <Text style={styles.title}>Room Lobby</Text>
-          <Text style={styles.subtext}>
+          <Text style={styles.roomIdText}>Room #{room.roomId}</Text>
+
+          {/* Player slot visualization */}
+          <View style={styles.slotContainer}>
+            <Text style={styles.slotLabel}>
+              <Text style={styles.slotCount}>{joinedCount}</Text>
+              <Text style={styles.slotOf}> / {totalCount}</Text>
+              <Text style={styles.slotOf}> Players</Text>
+            </Text>
+            <View style={styles.slotsRow}>{renderSlots()}</View>
+          </View>
+
+          {/* Player list */}
+          <View style={styles.playerList}>
+            {players.map(([key, player]) => {
+              const isHostPlayer = player.userId === room.hostUid;
+              const isReady = isHostPlayer ? true : player.ready;
+              return (
+                <View key={key} style={styles.playerRow}>
+                  <View style={styles.playerLeft}>
+                    {isHostPlayer && <Text style={styles.crownIcon}>♚ </Text>}
+                    <Text style={styles.playerName}>{player.userName}</Text>
+                  </View>
+                  <View style={[styles.statusBadge, isReady ? styles.readyBadge : styles.notReadyBadge]}>
+                    <View style={[styles.statusDot, isReady ? styles.statusDotReady : styles.statusDotWaiting]} />
+                    <Text style={[styles.statusText, isReady ? styles.statusTextReady : styles.statusTextWaiting]}>
+                      {isHostPlayer ? 'HOST' : isReady ? 'READY' : 'WAITING'}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+
+          <Text style={styles.hint}>
             {isHost
               ? allReady
-                ? 'All players ready. You can start the game.'
-                : 'Waiting for all players to be ready.'
+                ? '✓ All ready — you can start the game'
+                : 'Waiting for all players to be ready'
               : me?.ready
-              ? 'You are ready. Waiting for others.'
-              : 'Press Ready when you are prepared.'}
+              ? 'You\'re ready. Waiting for others...'
+              : 'Press Ready when you\'re prepared'}
           </Text>
 
-          {players.map(([key, player]) => {
-            const isHostPlayer = player.userId === room.hostUid;
-
-            return (
-              <View key={key} style={styles.playerRow}>
-                <View style={styles.playerLeft}>
-                  <Text style={styles.playerName}>
-                    {isHostPlayer && '👑 '} {player.userName}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.statusBadge,
-                    player.ready ? styles.readyBadge : styles.notReadyBadge,
-                  ]}
-                >
-                  <Text style={styles.statusText}>
-                    {player.ready ? 'READY' : 'NOT READY'}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-
-          {/* Visual Player Count */}
-          {/* <View style={styles.statusContainer}>
-            <Text style={styles.countText}>
-              <Text style={styles.highlight}>{joinedPlayers}</Text> /{' '}
-              {playerCount} Players
-            </Text>
-            {renderPlayerSlots()}
-          </View> */}
-
-          {/* Action Button */}
+          {/* Actions */}
           <View style={styles.actions}>
             {isHost ? (
               <Pressable
-                style={[styles.primaryBtn, !allReady && styles.disabledBtn]}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  !allReady && styles.disabledBtn,
+                  pressed && allReady && { opacity: 0.85 },
+                ]}
                 disabled={!allReady}
                 onPress={onStartGame}
               >
@@ -170,18 +149,25 @@ export default function WaitingModal({
             ) : (
               me && (
                 <Pressable
-                  style={styles.primaryBtn}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    me.ready && styles.unreadyBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
                   onPress={() => onToggleReady(!me.ready)}
                 >
-                  <Text style={styles.primaryText}>
-                    {me.ready ? 'UNREADY' : 'READY'}
+                  <Text style={[styles.primaryText, me.ready && styles.unreadyText]}>
+                    {me.ready ? 'CANCEL READY' : 'READY'}
                   </Text>
                 </Pressable>
               )
             )}
 
-            <Pressable style={styles.cancelBtn} onPress={onLeave}>
-              <Text style={styles.cancelText}>Leave Room</Text>
+            <Pressable
+              style={({ pressed }) => [styles.leaveBtn, pressed && { opacity: 0.7 }]}
+              onPress={onLeave}
+            >
+              <Text style={styles.leaveText}>Leave Room</Text>
             </Pressable>
           </View>
         </View>
@@ -193,205 +179,242 @@ export default function WaitingModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: 'rgba(0,0,0,0.88)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modal: {
-    width: '85%',
-    maxWidth: 340,
-    backgroundColor: '#18181b', // Dark surface
-    borderRadius: 24,
+    width: '88%',
+    maxWidth: 360,
+    backgroundColor: '#111117',
+    borderRadius: 28,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#3f3f46',
+    borderColor: '#2d2d35',
     alignItems: 'center',
-    shadowColor: '#4ade80', // Subtle green glow
+    shadowColor: '#4ade80',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOpacity: 0.08,
+    shadowRadius: 30,
+    elevation: 12,
   },
   headerBar: {
-    width: 40,
-    height: 4,
-    backgroundColor: '#3f3f46',
+    width: 36,
+    height: 3,
+    backgroundColor: '#2d2d35',
     borderRadius: 2,
-    marginBottom: 30,
+    marginBottom: 24,
   },
-  animationWrapper: {
-    width: 100,
-    height: 100,
+  pulseWrapper: {
+    width: 72,
+    height: 72,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
-  pulseCircle: {
+  pulseRing: {
     position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(74, 222, 128, 0.15)', // Low opacity green
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 1,
     borderColor: 'rgba(74, 222, 128, 0.3)',
+    backgroundColor: 'rgba(74, 222, 128, 0.06)',
   },
-  spinnerCenter: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#27272a',
+  pulseCenter: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#1a1a24',
+    borderWidth: 1,
+    borderColor: '#2d2d35',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#3f3f46',
-    elevation: 5,
+  },
+  pulseSuit: {
+    fontSize: 20,
+    color: '#4ade80',
   },
   title: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#ffffff',
-    textAlign: 'center',
-    marginBottom: 8,
+    color: '#f4f4f5',
     letterSpacing: 0.5,
+    marginBottom: 2,
   },
-  subtext: {
-    fontSize: 14,
-    color: '#a1a1aa',
-    textAlign: 'center',
-    marginBottom: 24,
+  roomIdText: {
+    fontSize: 12,
+    color: '#3f3f46',
+    fontWeight: '600',
+    letterSpacing: 1,
+    marginBottom: 20,
   },
-  hostBadge: {
-    marginRight: 6,
-  },
-  statusContainer: {
+  slotContainer: {
     width: '100%',
-    backgroundColor: '#09090b', // Dark inset box
+    backgroundColor: '#0a0a0f',
     borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 24,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#27272a',
+    alignItems: 'center',
+    marginBottom: 16,
   },
-  countText: {
-    fontSize: 18,
-    color: '#a1a1aa',
-    fontWeight: '600',
-    marginBottom: 12,
+  slotLabel: {
+    marginBottom: 10,
   },
-  highlight: {
+  slotCount: {
+    fontSize: 20,
+    fontWeight: '800',
     color: '#ffffff',
-    fontSize: 22,
-    fontWeight: 'bold',
   },
-  slotsContainer: {
+  slotOf: {
+    fontSize: 14,
+    color: '#52525b',
+    fontWeight: '600',
+  },
+  slotsRow: {
     flexDirection: 'row',
     gap: 8,
   },
   slotDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   slotFilled: {
-    backgroundColor: '#4ade80', // Bright Green
-    shadowColor: '#4ade80',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 4,
+    backgroundColor: 'rgba(74, 222, 128, 0.2)',
+    borderWidth: 1,
+    borderColor: '#4ade80',
   },
   slotEmpty: {
-    backgroundColor: '#27272a', // Dark Grey
+    backgroundColor: '#1a1a24',
     borderWidth: 1,
-    borderColor: '#3f3f46',
+    borderColor: '#27272a',
   },
-  actions: {
+  slotInner: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#4ade80',
+  },
+  playerList: {
     width: '100%',
+    marginBottom: 14,
   },
-  cancelBtn: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#3f3f46', // Neutral border
-    backgroundColor: 'transparent',
-  },
-  cancelText: {
-    color: '#ef4444', // Red text for "Leave" implies destructive action
-    fontSize: 16,
-    fontWeight: '600',
-  },
-
   playerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderColor: '#27272a',
+    borderColor: '#1e1e26',
   },
-
-  readyBadge: {
-    backgroundColor: '#14532d',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-
-  notReadyBadge: {
-    backgroundColor: '#450a0a',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-
   playerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-
-  playerName: {
-    fontSize: 16,
-    color: '#ffffff',
-    fontWeight: '600',
-    marginRight: 6,
+  crownIcon: {
+    fontSize: 14,
+    color: '#fbbf24',
+    marginRight: 4,
   },
-
+  playerName: {
+    fontSize: 15,
+    color: '#e4e4f0',
+    fontWeight: '600',
+  },
   statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 8,
-    minWidth: 90,
-    alignItems: 'center',
+    borderRadius: 20,
+    gap: 5,
   },
-
+  readyBadge: {
+    backgroundColor: 'rgba(74, 222, 128, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(74, 222, 128, 0.25)',
+  },
+  notReadyBadge: {
+    backgroundColor: 'rgba(113, 113, 122, 0.1)',
+    borderWidth: 1,
+    borderColor: '#27272a',
+  },
+  statusDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+  },
+  statusDotReady: { backgroundColor: '#4ade80' },
+  statusDotWaiting: { backgroundColor: '#52525b' },
   statusText: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.5,
-    color: '#ffffff',
+    letterSpacing: 0.8,
   },
-
+  statusTextReady: { color: '#4ade80' },
+  statusTextWaiting: { color: '#52525b' },
+  hint: {
+    fontSize: 12,
+    color: '#3f3f46',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 18,
+  },
+  actions: {
+    width: '100%',
+    gap: 10,
+  },
   primaryBtn: {
     width: '100%',
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 15,
+    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: '#4ade80',
-    marginBottom: 12,
-    elevation: 3,
+    shadowColor: '#4ade80',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 5,
   },
-
+  unreadyBtn: {
+    backgroundColor: '#1a1a24',
+    borderWidth: 1,
+    borderColor: '#2d2d35',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   disabledBtn: {
-    backgroundColor: '#3f3f46',
+    backgroundColor: '#1a1a24',
+    borderWidth: 1,
+    borderColor: '#27272a',
+    shadowOpacity: 0,
+    elevation: 0,
   },
-
   primaryText: {
-    color: '#000000',
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    color: '#052e16',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+  unreadyText: {
+    color: '#71717a',
+  },
+  leaveBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: 'rgba(239, 68, 68, 0.05)',
+  },
+  leaveText: {
+    color: '#ef4444',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

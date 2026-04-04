@@ -153,6 +153,7 @@ export default function Playground() {
     winningPlayer,
 
     closeRules,
+    openRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
@@ -533,6 +534,9 @@ export default function Playground() {
           showEndButton
           disableEndButton={room?.activePlayer !== myPlayerId}
           onEndGame={openQuitGame}
+          myPlayerId={myPlayerId}
+          onRules={openRules}
+          roomId={roomId}
         />
       )}
     </View>

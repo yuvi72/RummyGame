@@ -1,6 +1,4 @@
 import {
-  Alert,
-  Button,
   Platform,
   StyleSheet,
   Text,
@@ -8,11 +6,11 @@ import {
   TouchableOpacity,
   View,
   KeyboardAvoidingView,
+  StatusBar,
 } from 'react-native';
-import React, { useContext, useEffect, useState } from 'react';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import React, { useState, useRef } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-// import { UserContext } from '../context/UserContext';
 import { RootStackParamList } from '../navigators/types';
 import { handleLogin } from '../database/UserServices';
 import { useUser } from '../context/UserContext';
@@ -20,9 +18,12 @@ import Snackbar from 'react-native-snackbar';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Login'>;
 
+const SUITS = ['♠', '♥', '♦', '♣'];
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const navigation = useNavigation<NavigationProp>();
   const { setUser } = useUser();
 
@@ -32,78 +33,119 @@ export default function Login() {
         text: 'Please enter email and password',
         duration: 2000,
         textColor: 'white',
-        backgroundColor: 'rgba(156, 25, 25, 1)',
+        backgroundColor: '#7f1d1d',
       });
       return;
     }
 
     try {
       const loggedInUser = await handleLogin(email, password);
-
       if (!loggedInUser) {
         Snackbar.show({
-          text: 'Invalid Credentials ',
+          text: 'Invalid credentials',
           duration: 2000,
           textColor: 'white',
-          backgroundColor: 'rgba(156, 25, 25, 1)',
+          backgroundColor: '#7f1d1d',
         });
-
         return;
       }
       setUser(loggedInUser);
-      console.log('🚀 ~ handleLogin1 ~ user : ', loggedInUser);
-
-      // if(user){
-      //   navigation.navigate('Home')
-
-      // }
     } catch (error) {
-      console.log('🚀 ~ handleLogin1 ~ error:', error);
+      console.log('handleLogin1 error:', error);
     }
   };
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#0a0a0f" />
+
+      {/* Decorative suit watermarks */}
+      <View style={styles.suitGrid} pointerEvents="none">
+        {Array.from({ length: 20 }).map((_, i) => (
+          <Text key={i} style={[styles.suitChar, { opacity: 0.04 + (i % 3) * 0.02 }]}>
+            {SUITS[i % 4]}
+          </Text>
+        ))}
+      </View>
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
-        <Text style={styles.appName}>Rummy Game</Text>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.suitRow}>
+            <Text style={styles.suitAccent}>♠</Text>
+            <Text style={styles.suitAccentRed}>♥</Text>
+            <Text style={styles.suitAccentRed}>♦</Text>
+            <Text style={styles.suitAccent}>♣</Text>
+          </View>
+          <Text style={styles.appName}>RUMMY</Text>
+          <Text style={styles.appSub}>CARD GAME</Text>
+        </View>
 
-        <View style={styles.formContainer}>
-          <Text style={styles.heading}>Welcome back 👋</Text>
+        {/* Form card */}
+        <View style={styles.formCard}>
+          <Text style={styles.formHeading}>Welcome Back</Text>
+          <Text style={styles.formSubtitle}>Sign in to continue playing</Text>
 
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>Email</Text>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>EMAIL</Text>
             <TextInput
               placeholder="Enter your email"
-              placeholderTextColor="#888"
+              placeholderTextColor="#3f3f46"
               value={email}
               onChangeText={setEmail}
-              style={styles.input}
+              onFocus={() => setFocusedField('email')}
+              onBlur={() => setFocusedField(null)}
+              style={[
+                styles.input,
+                focusedField === 'email' && styles.inputFocused,
+              ]}
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
+          </View>
 
-            <Text style={styles.label}>Password</Text>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>PASSWORD</Text>
             <TextInput
               placeholder="Enter your password"
-              placeholderTextColor="#888"
+              placeholderTextColor="#3f3f46"
               secureTextEntry
               value={password}
               onChangeText={setPassword}
-              style={styles.input}
+              onFocus={() => setFocusedField('password')}
+              onBlur={() => setFocusedField(null)}
+              style={[
+                styles.input,
+                focusedField === 'password' && styles.inputFocused,
+              ]}
             />
           </View>
-          <TouchableOpacity style={styles.loginBtn} onPress={handleLogin1}>
-            <Text style={styles.loginBtnText}>Login</Text>
-          </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.signupContainer}
-            onPress={() => navigation.navigate('SignUp')}
+            style={styles.loginBtn}
+            onPress={handleLogin1}
+            activeOpacity={0.85}
           >
-            <Text style={styles.signupText}>
-              Don't have an account?{' '}
-              <Text style={styles.signupLink}>Signup</Text>
+            <Text style={styles.loginBtnText}>LOGIN</Text>
+          </TouchableOpacity>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.signupBtn}
+            onPress={() => navigation.navigate('SignUp')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.signupBtnText}>
+              New here?{' '}
+              <Text style={styles.signupLink}>Create an account</Text>
             </Text>
           </TouchableOpacity>
         </View>
@@ -115,84 +157,157 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: '#0a0a0f',
     paddingHorizontal: 24,
-    paddingTop: 80,
+    paddingTop: 60,
+  },
+  suitGrid: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingTop: 20,
+  },
+  suitChar: {
+    fontSize: 40,
+    color: '#ffffff',
+    width: '20%',
+    textAlign: 'center',
+    marginVertical: 12,
   },
   keyboardView: {
-    width: '100%',
+    flex: 1,
     alignItems: 'center',
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 36,
+  },
+  suitRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+  },
+  suitAccent: {
+    fontSize: 22,
+    color: '#4ade80',
+  },
+  suitAccentRed: {
+    fontSize: 22,
+    color: '#f87171',
   },
   appName: {
-    fontSize: 32,
+    fontSize: 44,
+    fontWeight: '900',
+    color: '#ffffff',
+    letterSpacing: 8,
+  },
+  appSub: {
+    fontSize: 12,
+    color: '#4ade80',
+    letterSpacing: 6,
     fontWeight: '700',
-    color: '#1a73e8',
-    textAlign: 'center',
-    marginBottom: 40,
+    marginTop: -4,
   },
-  formContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
-    elevation: 4, // shadow for Android
-    shadowColor: '#000', // shadow for iOS
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+  formCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#111117',
+    borderRadius: 24,
+    padding: 28,
+    borderWidth: 1,
+    borderColor: '#2d2d35',
+    shadowColor: '#4ade80',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.06,
+    shadowRadius: 24,
+    elevation: 10,
   },
-  heading: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 24,
-    textAlign: 'center',
+  formHeading: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#f4f4f5',
+    marginBottom: 4,
   },
-  inputContainer: {
-    marginTop: 8,
+  formSubtitle: {
+    fontSize: 14,
+    color: '#52525b',
+    marginBottom: 28,
+  },
+  fieldGroup: {
+    marginBottom: 20,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#555',
-    marginBottom: 6,
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#52525b',
+    letterSpacing: 1.5,
+    marginBottom: 8,
   },
   input: {
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#0a0a0f',
+    color: '#f4f4f5',
+    paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 16,
-    fontSize: 16,
-    color: '#000',
-    backgroundColor: '#fafafa',
+    borderColor: '#27272a',
+    fontSize: 15,
+  },
+  inputFocused: {
+    borderColor: '#4ade80',
+    shadowColor: '#4ade80',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
   },
   loginBtn: {
-    backgroundColor: '#1a73e8',
-    borderRadius: 10,
-    paddingVertical: 10,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#4ade80',
     alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#1a73e8',
+    justifyContent: 'center',
+    marginTop: 8,
+    shadowColor: '#4ade80',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 3,
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
   },
   loginBtnText: {
-    color: '#fff',
-    fontSize: 17,
+    color: '#052e16',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 2,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 20,
+    gap: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#27272a',
+  },
+  dividerText: {
+    color: '#3f3f46',
+    fontSize: 12,
     fontWeight: '600',
   },
-  signupContainer: {
-    marginTop: 18,
+  signupBtn: {
     alignItems: 'center',
   },
-  signupText: {
-    fontSize: 15,
-    color: '#555',
+  signupBtnText: {
+    fontSize: 14,
+    color: '#52525b',
   },
   signupLink: {
-    color: '#1a73e8',
-    fontWeight: '600',
+    color: '#4ade80',
+    fontWeight: '700',
   },
 });
