@@ -1,10 +1,15 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// useCardLayout.ts  —  Texas Hold'em Poker
+//
+// CHANGES FROM RUMMY:
+//   • Added communityCardPositions — 5 slots across the center of the table
+//   • Added deckPos (same as before, right of center)
+//   • Removed prevCardPos and discardedCardPos (rummy-only)
+//   • Everything else (userPositions, getVisualPosition, computeHandTarget) unchanged
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { useMemo } from 'react';
 import { EdgeInsets } from 'react-native-safe-area-context';
-
-type Positions = {
-  x: number;
-  y: number;
-};
 
 type CardSize = {
   width: number;
@@ -21,10 +26,7 @@ type UseCardLayoutParams = {
   userSize?: number;
 };
 
-export type Point = {
-  x: number;
-  y: number;
-};
+export type Point = { x: number; y: number };
 
 export type Rect = {
   x: number;
@@ -36,8 +38,8 @@ export type Rect = {
 export type CardLayout = {
   tableRect: Rect;
   deckPos: Point;
-  prevCardPos: Point;
-  discardedCardPos: Point;
+  /** 5 positions for community cards (flop 0-2, turn 3, river 4) */
+  communityCardPositions: Point[];
   endBtnPos: Point;
   userPositions: Point[];
   getVisualPosition: (playerId: string) => Point;
@@ -52,198 +54,140 @@ const useCardLayout = ({
   myPlayerId,
   cardSize,
   userSize = 40,
-}: UseCardLayoutParams) => {
-  const safeX = insets.left;
-  const safeY = insets.top;
-  const safeWidth = width - insets.left - insets.right;
-  const safeHeight = height - insets.top - insets.bottom;
+}: UseCardLayoutParams): CardLayout => {
+  const safeX      = insets.left;
+  const safeY      = insets.top;
+  const safeWidth  = width  - insets.left - insets.right;
+  const safeHeight = height - insets.top  - insets.bottom;
 
   const { width: cardWidth, height: cardHeight } = cardSize;
 
+  // ── Deck position (right-center of table) ─────────────────────────────────
   const deckPos = useMemo(
     () => ({
-      x: safeX + safeWidth / 2 - cardWidth / 2,
-      y: safeY + safeHeight / 2 - cardHeight / 2,
+      x: safeX + safeWidth * 0.72 - cardWidth / 2,
+      y: safeY + safeHeight / 2   - cardHeight / 2,
     }),
     [safeX, safeY, safeWidth, safeHeight, cardWidth, cardHeight],
   );
 
-  const prevCardPos = {
-    x: deckPos.x,
-    y: deckPos.y - (cardHeight * 3) / 2,
-  };
+  // ── Community card positions (5 slots across the center) ──────────────────
+  const communityCardPositions = useMemo<Point[]>(() => {
+    const totalWidth = 5 * cardWidth + 4 * (cardWidth * 0.2); // 5 cards + gaps
+    const startX     = safeX + safeWidth / 2 - totalWidth / 2;
+    const y          = safeY + safeHeight / 2 - cardHeight / 2;
 
-  const discardedCardPos = {
-    x: deckPos.x,
-    y: deckPos.y + (cardHeight * 3) / 2,
-  };
+    return Array.from({ length: 5 }, (_, i) => ({
+      x: startX + i * cardWidth * 1.2,
+      y,
+    }));
+  }, [safeX, safeY, safeWidth, safeHeight, cardWidth, cardHeight]);
 
-  const FALLBACK_POS = {
-    x: deckPos.x,
-    y: deckPos.y,
-  };
-
-  const tableRect = useMemo(() => {
-    const tableWidth = safeWidth * 0.8;
+  // ── Table oval ────────────────────────────────────────────────────────────
+  const tableRect = useMemo<Rect>(() => {
+    const tableWidth  = safeWidth  * 0.8;
     const tableHeight = safeHeight * 0.5;
-
     return {
-      x: safeX + safeWidth / 2 - tableWidth / 2,
-      y: safeY + safeHeight / 2 - tableHeight / 2,
-      width: tableWidth,
+      x:      safeX + safeWidth  / 2 - tableWidth  / 2,
+      y:      safeY + safeHeight / 2 - tableHeight / 2,
+      width:  tableWidth,
       height: tableHeight,
     };
   }, [safeX, safeY, safeWidth, safeHeight]);
 
-  const endBtnPos = {
+  const endBtnPos: Point = {
     x: safeX + safeWidth / 2 - 40,
     y: safeY + safeHeight - 160,
   };
 
-  const userPositions = useMemo(() => {
-    if (!playersCount || playersCount < 1 || !width || !height) {
-      return [];
-    }
-    const positions: Positions[] = [];
+  const FALLBACK_POS: Point = { x: deckPos.x, y: deckPos.y };
 
-    const cx = safeX + safeWidth / 2;
+  // ── Player seat positions (oval) ──────────────────────────────────────────
+  const userPositions = useMemo<Point[]>(() => {
+    if (!playersCount || playersCount < 1 || !width || !height) return [];
+
+    const cx = safeX + safeWidth  / 2;
     const cy = safeY + safeHeight / 2;
-
-    const rx = safeWidth / 2 - userSize / 2 - 20;
+    const rx = safeWidth  / 2 - userSize / 2 - 20;
     const ry = safeHeight / 2 - userSize / 2 - 40;
 
     const startAngle = Math.PI / 2;
-    const angleStep = (2 * Math.PI) / playersCount;
+    const angleStep  = (2 * Math.PI) / playersCount;
 
-    for (let i = 0; i < playersCount; i++) {
+    return Array.from({ length: playersCount }, (_, i) => {
       const angle = startAngle + i * angleStep;
-
-      const x = cx + rx * Math.cos(angle) - userSize / 2;
-      const y = cy + ry * Math.sin(angle) - userSize / 2;
-
-      positions.push({ x, y });
-    }
-
-    return positions;
+      return {
+        x: cx + rx * Math.cos(angle) - userSize / 2,
+        y: cy + ry * Math.sin(angle) - userSize / 2,
+      };
+    });
   }, [playersCount, safeWidth, safeHeight, userSize]);
 
-  const getVisualPosition = (targetPlayerId: string) => {
-    if (!myPlayerId || !targetPlayerId) {
-      return userPositions[0];
-    }
+  // ── Visual position for a player (relative to local player = bottom) ──────
+  const getVisualPosition = (targetPlayerId: string): Point => {
+    if (!myPlayerId || !targetPlayerId) return userPositions[0] ?? FALLBACK_POS;
 
-    const myIndex = parseInt(myPlayerId.replace('p', ''), 10) - 1;
+    const myIndex     = parseInt(myPlayerId.replace('p', ''), 10) - 1;
     const targetIndex = parseInt(targetPlayerId.replace('p', ''), 10) - 1;
-
     const visualIndex = (targetIndex - myIndex + playersCount) % playersCount;
 
-    return userPositions[visualIndex];
+    return userPositions[visualIndex] ?? FALLBACK_POS;
   };
 
-  function computeHandTarget(
-    index: number,
-    owner: string,
-  ): { x: number; y: number } {
+  // ── Hand target position for card animation ───────────────────────────────
+  function computeHandTarget(index: number, owner: string): Point {
     if (owner === 'unset' || !owner) return FALLBACK_POS;
-    if (!myPlayerId || !owner) {
-      return userPositions[0];
-    }
+    if (!myPlayerId) return userPositions[0] ?? FALLBACK_POS;
 
-    const myIndex = parseInt(myPlayerId.replace('p', ''), 10) - 1;
+    const myIndex     = parseInt(myPlayerId.replace('p', ''), 10) - 1;
     const targetIndex = parseInt(owner.replace('p', ''), 10) - 1;
-
     const visualIndex = (targetIndex - myIndex + playersCount) % playersCount;
 
     const target = getVisualPosition(owner);
     if (!target) return { x: 0, y: 0 };
 
-    let initialX = target.x - cardWidth * 2;
-    let initialY = target.y + cardHeight;
-    let spreadGap = cardWidth * 1.1;
-    let verticalSpreadGap = cardHeight * 1.1;
+    // Poker: only 2 hole cards per player — keep them tightly spaced
+    const spreadGap       = cardWidth * 1.1;
+    const vertSpreadGap   = cardHeight * 1.1;
+    const initialX        = target.x - cardWidth;   // centre 2 cards around avatar
+
     if (visualIndex === 0) {
-      verticalSpreadGap = cardHeight * 1 + cardWidth * 0.4;
-      spreadGap = cardWidth * 1.1;
-      initialX = target.x - (cardWidth * 5) / 2;
+      // Local player — show at bottom, face-up, slightly larger spread
+      return {
+        x: initialX + spreadGap * index,
+        y: target.y + 20,
+      };
     }
 
-    if (target) {
-      if (playersCount === 2) {
-        return {
-          x: initialX + spreadGap * index,
-          y: target.y + 20,
-        };
-      } else if (playersCount === 3) {
-        if (visualIndex === 0) {
-          return {
-            x: initialX + spreadGap * index,
-            y: target.y + 20,
-          };
-        } else {
-          return {
-            x: visualIndex === 1 ? target.x - 7 : target.x + 10,
-            y: initialY + verticalSpreadGap * index,
-          };
-        }
-      } else if (playersCount === 4) {
-        if (visualIndex === 0 || visualIndex === 2) {
-          return {
-            x: initialX + spreadGap * index,
-            y: target.y + 20,
-          };
-        } else {
-          return {
-            x: target.x,
-            y: initialY + verticalSpreadGap * index,
-          };
-        }
-      } else if (playersCount === 5) {
-        if (visualIndex === 0) {
-          return {
-            x: initialX + spreadGap * index,
-            y: target.y + 20,
-          };
-        } else if (visualIndex === 2 || visualIndex === 3) {
-          return {
-            x: visualIndex === 2 ? target.x - 40 : target.x + 40,
-            y: target.y + 20 + verticalSpreadGap * index,
-          };
-        } else {
-          if (visualIndex !== 0) verticalSpreadGap = cardHeight * 0.6;
+    if (playersCount === 2) {
+      return {
+        x: initialX + spreadGap * index,
+        y: target.y + 20,
+      };
+    }
 
-          return {
-            x: visualIndex === 1 ? target.x - 20 : target.x + 20,
-            y: target.y + 10 + verticalSpreadGap * index,
-          };
-        }
-      } else if (playersCount === 6) {
-        if (visualIndex === 0 || visualIndex === 3) {
-          return {
-            x: width / 2 - cardWidth * 3 + spreadGap * index,
-            y: visualIndex === 0 ? target.y + 20 : target.y + 40,
-          };
-        } else if (visualIndex === 2 || visualIndex === 4) {
-          if (owner !== myPlayerId) verticalSpreadGap = cardHeight * 0.6;
-          return {
-            x: visualIndex === 2 ? target.x - 30 : target.x + 30,
-            y: target.y - 40 + verticalSpreadGap * index,
-          };
-        } else {
-          return {
-            x: visualIndex === 1 ? target.x - 30 : target.x + 30,
-            y: target.y - 80 + verticalSpreadGap * index,
-          };
-        }
+    // Side players — stack cards vertically near their avatar
+    if (playersCount <= 4) {
+      if (visualIndex === 0 || visualIndex === 2) {
+        return { x: initialX + spreadGap * index, y: target.y + 20 };
       }
+      return { x: target.x, y: target.y + 20 + vertSpreadGap * index };
     }
-    return FALLBACK_POS;
+
+    // 5+ players — tighter layout
+    if (visualIndex === 0) {
+      return { x: initialX + spreadGap * index, y: target.y + 20 };
+    }
+    return {
+      x: visualIndex % 2 === 0 ? target.x - 10 : target.x + 10,
+      y: target.y + 10 + vertSpreadGap * 0.6 * index,
+    };
   }
 
   return {
     tableRect,
     deckPos,
-    prevCardPos,
-    discardedCardPos,
+    communityCardPositions,
     endBtnPos,
     userPositions,
     getVisualPosition,

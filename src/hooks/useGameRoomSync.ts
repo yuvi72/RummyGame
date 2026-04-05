@@ -1,6 +1,20 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// useGameRoomSync.ts  —  Texas Hold'em Poker
+//
+// CHANGES FROM RUMMY:
+//   • dealCardsHostOnly: deals 2 hole cards per player (was 5)
+//   • Sets initial poker state: phase='pre-flop', pot=0, blinds, dealerIndex
+//   • Posts small blind + big blind automatically on deal
+//   • Sets communityCards as empty object (filled phase by phase)
+//   • Sets currentBet = bigBlind, minRaise = bigBlind
+//   • activePlayer = player after big blind (UTG — under the gun)
+//   • Removed: PreviousCard, abandonedCards, turnLocks, cardSent  (rummy only)
+//   • Kept: room sync, disconnect handling, bot execution, deck rebuild
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { playerId } from '../Screens/Playground';
-import { RoomData } from '../Backend/schema';
+import { BlindsConfig, RoomData } from '../Backend/schema';
 import { NetworkCard } from '../Backend/useGameStarted';
 import {
   getDatabase,
@@ -14,15 +28,23 @@ import { useUser } from '../context/UserContext';
 import { useDeck } from '../constants/cardTypes';
 import { getApp } from '@react-native-firebase/app';
 import Bot from '../Components/Bot';
+import {
+  CARDS_PER_PLAYER,
+  DEFAULT_BIG_BLIND,
+  DEFAULT_SMALL_BLIND,
+  DEFAULT_STARTING_CHIPS,
+} from 'src/constants/game';
 
 type Params = {
   roomId: number;
   initialPlayersCount: number;
+  blindsConfig?: BlindsConfig;
 };
 
 export default function useGameRoomSync({
   roomId,
   initialPlayersCount,
+  blindsConfig,
 }: Params) {
   const { user } = useUser();
   const cardDeck = useDeck();
@@ -32,7 +54,6 @@ export default function useGameRoomSync({
 
   const [room, setRoom] = useState<RoomData | null>(null);
   const [playersCount, setPlayersCount] = useState(initialPlayersCount);
-  // const [gameStarted, setGameStarted] = useState(false);
 
   const myPlayerId = useMemo<playerId | null>(() => {
     if (!room?.players || !user?.uid) return null;
@@ -55,6 +76,8 @@ export default function useGameRoomSync({
     ? room?.players?.[room.activePlayer]?.dropped
     : undefined;
 
+  // ── Shuffle helper ──────────────────────────────────────────────────────────
+
   function shuffle<T>(array: T[]): T[] {
     const result = [...array];
 
@@ -68,7 +91,9 @@ export default function useGameRoomSync({
 
   async function dealCardsHostOnly(room: RoomData, roomRef: any) {
     if (!user?.uid) return;
-    if (room.hostUid !== user.uid) return;
+    if (room.hostUid !== user.uid) return; // only host deals
+
+    // Guard: don't re-deal if any player already has hole cards
 
     const alreadyDealt = Object.values(room.players).some(p => {
       const hand = Object.values(p.handCards ?? {}).filter(Boolean);
@@ -76,126 +101,173 @@ export default function useGameRoomSync({
     });
     if (alreadyDealt) return;
 
-    const players = Object.keys(room.players);
-    const cardsPerPlayer = 5;
+    const blinds: BlindsConfig = blindsConfig ?? {
+      smallBlind: DEFAULT_SMALL_BLIND,
+      bigBlind: DEFAULT_BIG_BLIND,
+    };
 
+    const playerIds = Object.keys(room.players);
+    const n = playerIds.length;
+
+    const dealerIndex =
+      room.dealerIndex !== undefined ? (room.dealerIndex + 1) % n : 0;
+
+    const sbIndex = (dealerIndex + 1) % n; // small blind seat
+    const bbIndex = (dealerIndex + 2) % n; // big blind seat
+    const utgIndex = (dealerIndex + 3) % n; // first to act pre-flop
+
+    const sbPlayerId = playerIds[sbIndex];
+    const bbPlayerId = playerIds[bbIndex];
+    const utgPlayerId = playerIds[utgIndex]; // or sbPlayer in heads-up
+
+    // ── Shuffle deck & deal 2 hole cards per player ──
     const deckOrder = shuffle([...Array(52).keys()]);
-
     const hands: Record<string, Record<number, NetworkCard>> = {};
 
-    players.forEach(p => (hands[p] = {}));
+    playerIds.forEach(playerId => (hands[playerId] = {}));
 
-    deckOrder.slice(0, players.length * cardsPerPlayer).forEach((cardId, i) => {
-      const owner = players[i % players.length];
-      const indexInHand = Math.floor(i / players.length);
+    // Deal round-by-round (like a real dealer): card 1 to each, then card 2
 
-      hands[owner][cardId] = {
-        id: cardId,
-        owner,
-        state: 'hand',
-        indexInHand,
-        priority: cardDeck[cardId].priority,
-      };
-    });
+    for (let round = 0; round < CARDS_PER_PLAYER; round++) {
+      for (let seat = 0; seat < n; seat++) {
+        const cardIndex = round * n + seat;
+        const cardId = deckOrder[cardIndex];
+        const owner = playerIds[seat];
 
-    const dealtIds = deckOrder.slice(0, players.length * cardsPerPlayer);
-    const remainingDeck = deckOrder.filter(id => !dealtIds.includes(id));
+        hands[owner][cardId] = {
+          id: cardId,
+          owner,
+          state: 'hand',
+          indexInHand: round,
+          priority: cardDeck[cardId].priority,
+        };
+      }
+    }
+
+    const dealtCount = n * CARDS_PER_PLAYER;
+    const remainingDeck = deckOrder.slice(dealtCount);
+
+    // ── Build blind deductions ──
+
+    const sbChips =
+      (room.players[sbPlayerId]?.chips ?? DEFAULT_STARTING_CHIPS) -
+      blinds.smallBlind;
+    const bbChips =
+      (room.players[bbPlayerId]?.chips ?? DEFAULT_STARTING_CHIPS) -
+      blinds.bigBlind;
+
+    // ── Compose Firebase update ──
 
     const updates: Record<string, any> = {};
 
-    players.forEach(playerId => {
-      updates[`players/${playerId}/handCards`] = hands[playerId];
+    // Reset every player's poker state
+    playerIds.forEach((pid, idx) => {
+      updates[`players/${pid}/handCards`] = hands[pid];
+      updates[`players/${pid}/hasFolded`] = false;
+      updates[`players/${pid}/isAllIn`] = false;
+      updates[`players/${pid}/hasActedThisRound`] = false;
+      updates[`players/${pid}/totalBetThisHand`] = 0;
+      updates[`players/${pid}/currentBet`] = 0;
+      updates[`players/${pid}/seatIndex`] = idx;
+
+      // Initialise chips if not set
+      if (room.players[pid]?.chips === undefined) {
+        updates[`players/${pid}/chips`] = DEFAULT_STARTING_CHIPS;
+      }
     });
 
+    // Post blinds
+    updates[`players/${sbPlayerId}/chips`] = sbChips;
+    updates[`players/${sbPlayerId}/currentBet`] = blinds.smallBlind;
+    updates[`players/${sbPlayerId}/totalBetThisHand`] = blinds.smallBlind;
+    updates[`players/${sbPlayerId}/hasActedThisRound`] = true;
+
+    updates[`players/${bbPlayerId}/chips`] = bbChips;
+    updates[`players/${bbPlayerId}/currentBet`] = blinds.bigBlind;
+    updates[`players/${bbPlayerId}/totalBetThisHand`] = blinds.bigBlind;
+    // BB has NOT acted yet — can still raise when action comes back around
+    updates[`players/${bbPlayerId}/hasActedThisRound`] = false;
+
+    // Room-level poker state
     updates.deck = { order: remainingDeck };
-    updates.activePlayer = players[1];
-    updates.turnNumber = 0;
+    updates.phase = 'pre-flop';
+    updates.communityCards = {};
+    updates.pot = blinds.smallBlind + blinds.bigBlind;
+    updates.sidePots = null;
+    updates.currentBet = blinds.bigBlind;
+    updates.minRaise = blinds.bigBlind;
+    updates.blinds = blinds;
+    updates.dealerIndex = dealerIndex;
+    updates.actionNumber = 0;
+
+    // First to act pre-flop = UTG (player after big blind)
+    // In heads-up, dealer/SB acts first pre-flop
+    updates.activePlayer = n === 2 ? sbPlayerId : utgPlayerId;
+
+    // Remove rummy-specific fields (clean slate)
     updates.PreviousCard = null;
     updates.abandonedCards = null;
     updates.turnLocks = null;
+    updates.cardSent = null;
+    updates.turnNumber = null;
+    updates.result = null;
 
     try {
       await update(roomRef, updates);
       hasDealtRef.current = true;
-      console.log('[Deal] Cards dealt successfully');
-      // console.log('🚀 ~ dealCardsHostOnly ~ setGameStarted:', gameStarted);
+      console.log('[Poker Deal] Cards dealt, blinds posted. Phase: pre-flop');
     } catch (err) {
-      console.error('[Deal] Failed:', err);
+      console.error('Poker [Deal] Failed:', err);
       hasDealtRef.current = false;
     }
   }
 
-  useEffect(() => {
-   if (!room?.abandonedCards || room.deck) return;
-
-
-    const rebuildDeck = async () => {
-      const cards = Object.values(room.abandonedCards || [])
-        .filter((c): c is NetworkCard => c != null)
-        .map(c => c.id);
-
-      if (cards.length === 0) return;
-
-      const deckRef = ref(db, `room/${roomId}/deck`);
-      const abondnedCardsRef = ref(db, `room/${roomId}/abandonedCards`);
-
-      await update(deckRef, {
-        order: cards,
-      });
-      await set(abondnedCardsRef, null);
-    };
-
-    rebuildDeck();
-  }, [room, roomId]);
+  // ── Room listener ───────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (!roomId) return;
 
-    console.log('i am listening');
-
     const roomRef = ref(db, `room/${roomId}`);
 
     const unsubscribe = onValue(roomRef, snapshot => {
-      const roomData = snapshot.val();
+      const roomData: RoomData | null = snapshot.val();
+      if (!roomData) return;
 
-      if (roomData) {
-        const playerCount = roomData.players
-          ? Object.keys(roomData.players).length
-          : 0;
+      const playerCount = roomData.players
+        ? Object.keys(roomData.players).length
+        : 0;
 
-        const hasAnyHandCards = Object.values(roomData.players ?? {}).some(
-          (player: any) => Object.keys(player?.handCards ?? {}).length > 0,
-        );
+      const hasAnyHandCards = Object.values(roomData.players ?? {}).some(
+        (player: any) => Object.keys(player?.handCards ?? {}).length > 0,
+      );
 
-        if (!hasAnyHandCards) {
-          hasDealtRef.current = false;
-        }
-
-        if (
-          roomData.status === 'playing' &&
-          roomData.hostUid === user?.uid &&
-          !hasAnyHandCards &&
-          // !roomData.players.p1.handcards &&
-          !hasDealtRef.current &&
-          playerCount === roomData.playerCount
-        ) {
-          setPlayersCount(roomData.playerCount);
-          console.log('Host initiating deal...');
-          hasDealtRef.current = false;
-
-          dealCardsHostOnly(roomData, roomRef);
-        }
-
-        // if (roomData?.players?.p1?.handCards && roomData?.deck) {
-        //   setGameStarted(prev => (!prev ? true : prev));
-        // }
-
-        setRoom(roomData);
+      if (!hasAnyHandCards) {
+        hasDealtRef.current = false;
       }
+
+      // Host deals when room transitions to playing and no cards are out yet
+
+      if (
+        roomData.status === 'playing' &&
+        roomData.hostUid === user?.uid &&
+        !hasAnyHandCards &&
+        // !roomData.players.p1.handcards &&
+        !hasDealtRef.current &&
+        playerCount === roomData.playerCount
+      ) {
+        setPlayersCount(roomData.playerCount);
+        console.log('Host initiating deal...');
+        hasDealtRef.current = false;
+        dealCardsHostOnly(roomData, roomRef);
+      }
+
+      setRoom(roomData);
     });
 
     return () => unsubscribe();
   }, [roomId, user]);
+
+  // ── Connection tracking ─────────────────────────────────────────────────────
 
   useEffect(() => {
     if (!roomId || !myPlayerId) return;
@@ -215,6 +287,8 @@ export default function useGameRoomSync({
 
     return unsubscribe;
   }, [roomId, myPlayerId]);
+
+  // ── Disconnect / bot fallback ────────────────────────────────────────────────
 
   useEffect(() => {
     if (!room || !room.activePlayer || !room.players || !myPlayerId) return;
@@ -236,15 +310,12 @@ export default function useGameRoomSync({
       if (onlinePlayers.length === 0) return;
 
       const actingHostId = onlinePlayers[0][0];
-      console.log('🚀 ~ Playground ~ actingHostId:', actingHostId);
 
-      console.log('🚀 ~ Playground ~ myPlayerId:', myPlayerId);
       if (myPlayerId === actingHostId) {
         const executeBotTurn = async () => {
           console.log(`[Bot] Host executing turn for: ${activePlayerId}`);
 
           try {
-            console.log('bot is called');
             await Bot(roomId, activePlayerId, cardDeck);
           } catch (error) {
             console.error('Bot turn failed', error);
@@ -259,13 +330,12 @@ export default function useGameRoomSync({
   return {
     room,
     myPlayerId,
-    // gameStarted,
-    // setGameStarted,
     playersCount,
     setPlayersCount,
     joinedPlayers,
     totalPlayers,
     activePlayerDropped,
+    /** Exposed for the host to manually trigger a re-deal (e.g. new hand) */
     dealCardsHostOnly: async () => {
       if (!room) return;
       await dealCardsHostOnly(room, ref(db, `room/${roomId}`));

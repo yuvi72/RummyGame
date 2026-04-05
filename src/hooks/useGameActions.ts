@@ -1,152 +1,147 @@
-import { CardData, LogicalCard, playerId } from '../Screens/Playground';
-import { Gesture } from 'react-native-gesture-handler';
-import { Alert } from 'react-native';
-import { ReleaseOneMoreCard } from '../services/ReleaseDeckCard';
-import { ReleasePrevCard } from '../services/ReleasePrevCard';
-import { removeHighestCards } from '../services/RemoveCard';
-import { RoomData } from '../Backend/schema';
+// ─────────────────────────────────────────────────────────────────────────────
+// useGameActions.ts  —  Texas Hold'em Poker
+//
+// CHANGES FROM RUMMY:
+//   • Replaced draw/discard tap logic with fold/check/call/bet/raise/all-in
+//   • No more card tap detection — poker actions are button-driven
+//   • Exposes: onFold, onCheck, onCall, onBet, onRaise, onAllIn
+// ─────────────────────────────────────────────────────────────────────────────
+
 import Snackbar from 'react-native-snackbar';
+import { RoomData } from '../Backend/schema';
+import { playerId } from '../Screens/Playground';
+import { performAction } from '../poker/pokerActions';
 
 type Params = {
   room: RoomData | null;
   roomId: number;
   myPlayerId: playerId | null;
-
-  cards: CardData[];
-  logicalCards: LogicalCard[];
-
-  cardDeck: any;
-
-  cardHitTest: (x: number, y: number, card: CardData) => boolean;
-
-  navigation: any;
-
-  gameEnded: boolean;
-  openEndGame : ()=>void;
-  isGamePlaying: boolean;
-  setRevealAllCards: (v: boolean) => void;
 };
 
-export default function useGameActions({
-  room,
-  roomId,
-  myPlayerId,
-  cards,
-  logicalCards,
-  cardDeck,
-  cardHitTest,
-  navigation,
-  gameEnded,
-  openEndGame,
-  isGamePlaying,
-  setRevealAllCards,
-}: Params) {
-  const getLogicalCard = (id: number) => logicalCards.find(c => c.id === id);
+export default function useGameActions({ room, roomId, myPlayerId }: Params) {
+  // ── Guard helpers ───────────────────────────────────────────────────────────
 
-  const onTap = async (x: number, y: number) => {
-    if (gameEnded && room?.status === 'ended') {
-      openEndGame()
-      // setGameStarted(false);
-      console.log("hello guys");
-      setRevealAllCards(false);
-      // navigation.navigate('Home');
+  function canAct(): boolean {
+    if (!room || !myPlayerId) return false;
+    if (room.status !== 'playing') return false;
+    if (room.activePlayer !== myPlayerId) {
+      Snackbar.show({
+        text: 'Not your turn',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return false;
     }
+    const me = room.players[myPlayerId];
+    if (me?.hasFolded) return false;
+    return true;
+  }
 
-    if (room?.status === 'ended') return;
+  // ── Actions ─────────────────────────────────────────────────────────────────
 
-    const activePlayerId = room?.activePlayer;
-    if (!activePlayerId) return;
-    const activePlayer = room?.players[activePlayerId];
-    if (activePlayer?.dropped) return;
+  async function onFold() {
+    if (!canAct() || !room || !myPlayerId) return;
+    await performAction(room, roomId, myPlayerId, 'fold');
+  }
 
-    for (let i = cards.length - 1; i >= 0; i--) {
-      const card = cards[i];
+  async function onCheck() {
+    if (!canAct() || !room || !myPlayerId) return;
 
-      if (!cardHitTest(x, y, card)) continue;
-
-      const logical = getLogicalCard(card.meta.id);
-      if (!logical) return;
-
-      if (!room || !myPlayerId) return;
-
-      if (logical.state === 'deck') {
-        if (room.activePlayer !== myPlayerId) {
-          Snackbar.show({
-            text: 'Not your turn',
-            duration: 2000,
-            textColor: '#FFFFFF',
-            backgroundColor: '#F59E0B',
-          });
-          return;
-        }
-        if (room?.cardSent) {
-          console.log('[Release] One card already sent');
-          return;
-        }
-
-        await ReleaseOneMoreCard(room, roomId, myPlayerId, cardDeck);
-        return;
-      }
-
-      if (logical.state === 'prevcard') {
-        if (room.activePlayer !== myPlayerId) {
-          Snackbar.show({
-            text: 'Not your turn',
-            duration: 2000,
-            textColor: '#FFFFFF',
-            backgroundColor: '#F59E0B',
-          });
-          // Alert.alert('Not your turn');
-          return;
-        }
-        if (room?.cardSent) {
-          console.log('[ReleasePrev] One card already sent');
-          return;
-        }
-
-        await ReleasePrevCard(room, roomId, myPlayerId);
-        return;
-      }
-
-      if (logical.state === 'hand') {
-        if (room.activePlayer !== myPlayerId) {
-          Snackbar.show({
-            text: 'Not your turn',
-            duration: 2000,
-            textColor: '#FFFFFF',
-            backgroundColor: '#F59E0B',
-          });
-          return;
-        }
-
-        if (logical.owner !== myPlayerId) {
-          // Alert.alert('This is not your card');
-          Snackbar.show({
-            text: 'This is not your card',
-            duration: 2000,
-            textColor: '#FFFFFF',
-            backgroundColor: '#F59E0B',
-          });
-          return;
-        }
-        if (!room?.cardSent) {
-          // console.log('[first take a card from deck or previous cards');
-          Snackbar.show({
-            text: 'first take a card from deck or previous cards',
-            duration: 2000,
-            textColor: '#FFFFFF',
-            backgroundColor: '#F59E0B',
-          });
-          return;
-        }
-
-        await removeHighestCards(roomId, card.meta.id, myPlayerId);
-        return;
-      }
-
+    const me = room.players[myPlayerId];
+    if ((me?.currentBet ?? 0) !== (room.currentBet ?? 0)) {
+      Snackbar.show({
+        text: 'Cannot check — there is a bet to call',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
       return;
     }
-  };
 
-  return { onTap };
+    await performAction(room, roomId, myPlayerId, 'check');
+  }
+
+  async function onCall() {
+    if (!canAct() || !room || !myPlayerId) return;
+
+    const me = room.players[myPlayerId];
+    const amountToCall = (room.currentBet ?? 0) - (me?.currentBet ?? 0);
+
+    if (amountToCall <= 0) {
+      Snackbar.show({
+        text: 'Nothing to call — use Check instead',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
+    }
+
+    await performAction(room, roomId, myPlayerId, 'call');
+  }
+
+  async function onBet(amount: number) {
+    if (!canAct() || !room || !myPlayerId) return;
+
+    if ((room.currentBet ?? 0) > 0) {
+      Snackbar.show({
+        text: 'There is already a bet — use Raise instead',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
+    }
+
+    const me = room.players[myPlayerId];
+    if (amount > (me?.chips ?? 0)) {
+      Snackbar.show({
+        text: 'Not enough chips',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
+    }
+
+    await performAction(room, roomId, myPlayerId, 'bet', amount);
+  }
+
+  async function onRaise(amount: number) {
+    if (!canAct() || !room || !myPlayerId) return;
+
+    const minRaiseTotal = (room.currentBet ?? 0) + (room.minRaise ?? 0);
+
+    if (amount < minRaiseTotal) {
+      Snackbar.show({
+        text: `Minimum raise is ${minRaiseTotal} chips`,
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
+    }
+
+    const me = room.players[myPlayerId];
+    const extraChips = amount - (me?.currentBet ?? 0);
+    if (extraChips > (me?.chips ?? 0)) {
+      Snackbar.show({
+        text: 'Not enough chips',
+        duration: 2000,
+        textColor: '#FFFFFF',
+        backgroundColor: '#F59E0B',
+      });
+      return;
+    }
+
+    await performAction(room, roomId, myPlayerId, 'raise', amount);
+  }
+
+  async function onAllIn() {
+    if (!canAct() || !room || !myPlayerId) return;
+    await performAction(room, roomId, myPlayerId, 'all-in');
+  }
+
+  return { onFold, onCheck, onCall, onBet, onRaise, onAllIn };
 }

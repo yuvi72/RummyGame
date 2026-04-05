@@ -1,6 +1,15 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// useGameModals.ts  —  Texas Hold'em Poker
+//
+// CHANGES FROM RUMMY:
+//   • Fixed duplicate `openRules` declaration (was a bug in the original)
+//   • result.winners is now an array (winnersByPot[0].winners) — updated accordingly
+//   • Added showdownVisible state for ShowdownModal
+//   • Removed winningPlayer string — ShowdownModal reads from room.result directly
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { useEffect, useState } from 'react';
-import { RoomData } from '../Backend/schema'; 
-import { playerId } from '../Screens/Playground';
+import { RoomData } from '../Backend/schema';
 
 type Params = {
   room: RoomData | null;
@@ -8,10 +17,9 @@ type Params = {
 
 export default function useGameModals({ room }: Params) {
   const [waitingRoomVisible, setWaitingRoomVisible] = useState(false);
-  const [rulesVisible, setRulesVisible] = useState(false);
-  const [endGameVisible, setEndGameVisible] = useState(false);
-  const [quitGameVisible, setQuitGameVisible] = useState(false);
-  const [winningPlayer, setWinningPlayer] = useState<playerId>();
+  const [rulesVisible, setRulesVisible]             = useState(false);
+  const [showdownVisible, setShowdownVisible]       = useState(false);
+  const [quitGameVisible, setQuitGameVisible]       = useState(false);
 
   useEffect(() => {
     if (!room) return;
@@ -27,10 +35,9 @@ export default function useGameModals({ room }: Params) {
         break;
       }
       case 'ended': {
-        const winners = room.result?.winners;
-        if (winners) {
-          setWinningPlayer(winners);
-          setEndGameVisible(true);
+        // Show the showdown modal when the hand ends
+        if (room.result) {
+          setShowdownVisible(true);
         }
         break;
       }
@@ -41,38 +48,34 @@ export default function useGameModals({ room }: Params) {
 
   const closeWaitingModal = () => setWaitingRoomVisible(false);
 
-  const openRules = () => setRulesVisible(true);   // ← NEW
+  const openRules  = () => setRulesVisible(true);
   const closeRules = () => setRulesVisible(false);
-  const openRules = () => setRulesVisible(true);
 
-  const openQuitGame = () => setQuitGameVisible(true);
+  const openQuitGame  = () => setQuitGameVisible(true);
   const closeQuitGame = () => setQuitGameVisible(false);
 
-  const closeEndGame = () => setEndGameVisible(false);
-  const openEndGame = () => setEndGameVisible(true);
+  const openShowdown  = () => setShowdownVisible(true);
+  const closeShowdown = () => setShowdownVisible(false);
 
   const resetAllModals = () => {
     setWaitingRoomVisible(false);
     setRulesVisible(false);
-    setEndGameVisible(false);
+    setShowdownVisible(false);
     setQuitGameVisible(false);
-    setWinningPlayer(undefined);
   };
 
   return {
     waitingRoomVisible,
     rulesVisible,
-    endGameVisible,
+    showdownVisible,
     quitGameVisible,
-    winningPlayer,
 
-    openRules,     // ← newly exported
-    closeRules,
     openRules,
+    closeRules,
     openQuitGame,
     closeQuitGame,
-    closeEndGame,
-    openEndGame,
+    openShowdown,
+    closeShowdown,
     resetAllModals,
     closeWaitingModal,
   };

@@ -1,4 +1,17 @@
-import React from 'react';
+// ─────────────────────────────────────────────────────────────────────────────
+// PlaygroundScene.tsx  —  Texas Hold'em Poker
+//
+// CHANGES FROM RUMMY:
+//   • Added community card slots (5 face-up cards in the center)
+//   • Added pot display on the canvas
+//   • Added phase badge (PRE-FLOP / FLOP / TURN / RIVER)
+//   • Added player chip counts under each avatar
+//   • Added dealer button (D) indicator
+//   • BettingPanel is NOT rendered here — Playground.tsx places it as a
+//     native overlay below this canvas
+// ─────────────────────────────────────────────────────────────────────────────
+
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import {
   Canvas,
@@ -6,6 +19,7 @@ import {
   Image,
   Rect,
   Text as SkText,
+  RoundedRect,
   SkImage,
   SkFont,
 } from '@shopify/react-native-skia';
@@ -49,7 +63,16 @@ type PlaygroundSceneProps = {
   myPlayerId?: string | null;
 };
 
-// ── Turn indicator pill ────────────────────────────────────────────────────────
+// ── Phase badge label ─────────────────────────────────────────────────────────
+const PHASE_LABELS: Record<string, string> = {
+  'pre-flop': 'PRE-FLOP',
+  'flop':     'FLOP',
+  'turn':     'TURN',
+  'river':    'RIVER',
+  'showdown': 'SHOWDOWN',
+};
+
+// ── Turn indicator pill ───────────────────────────────────────────────────────
 function TurnPill({
   room,
   myPlayerId,
@@ -59,21 +82,36 @@ function TurnPill({
 }) {
   if (!room?.activePlayer || !room?.players) return null;
 
-  const isMyTurn = room.activePlayer === myPlayerId;
-  const activePlayerName =
-    room.players[room.activePlayer]?.userName ?? 'Unknown';
+  const isMyTurn          = room.activePlayer === myPlayerId;
+  const activePlayerName  = room.players[room.activePlayer]?.userName ?? 'Unknown';
+  const phaseLabel        = PHASE_LABELS[room.phase ?? ''] ?? '';
 
   return (
-    <View
-      style={[
-        pillStyles.pill,
-        isMyTurn ? pillStyles.myTurn : pillStyles.otherTurn,
-      ]}
-    >
-      <View style={[pillStyles.dot, isMyTurn ? pillStyles.dotGreen : pillStyles.dotGray]} />
-      <Text style={pillStyles.text}>
-        {isMyTurn ? 'YOUR TURN' : `${activePlayerName}'S TURN`}
-      </Text>
+    <View style={pillStyles.wrapper}>
+      {phaseLabel ? (
+        <View style={pillStyles.phaseBadge}>
+          <Text style={pillStyles.phaseText}>{phaseLabel}</Text>
+        </View>
+      ) : null}
+      <View style={[pillStyles.pill, isMyTurn ? pillStyles.myTurn : pillStyles.otherTurn]}>
+        <View style={[pillStyles.dot, isMyTurn ? pillStyles.dotGreen : pillStyles.dotGray]} />
+        <Text style={pillStyles.text}>
+          {isMyTurn ? 'YOUR TURN' : `${activePlayerName}'S TURN`}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+// ── Pot display ───────────────────────────────────────────────────────────────
+function PotDisplay({ room }: { room: RoomData | null }) {
+  const pot = room?.pot ?? 0;
+  if (pot === 0) return null;
+
+  return (
+    <View style={potStyles.container}>
+      <Text style={potStyles.label}>POT</Text>
+      <Text style={potStyles.amount}>{pot.toLocaleString()}</Text>
     </View>
   );
 }
@@ -102,12 +140,7 @@ function IconButton({
         pressed && !disabled && iconBtnStyles.pressed,
       ]}
     >
-      <Text
-        style={[
-          iconBtnStyles.label,
-          disabled && iconBtnStyles.disabledLabel,
-        ]}
-      >
+      <Text style={[iconBtnStyles.label, disabled && iconBtnStyles.disabledLabel]}>
         {label}
       </Text>
     </Pressable>
@@ -137,21 +170,16 @@ export default function PlaygroundScene({
   onRules,
   myPlayerId,
 }: PlaygroundSceneProps) {
-  // Pulse animation for active-turn badge
   const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  const isMyTurn = myPlayerId && room?.activePlayer === myPlayerId;
-  const activePlayerName = room?.activePlayer
-    ? room.players[room.activePlayer]?.userName
-    : null;
+  const isMyTurn  = myPlayerId && room?.activePlayer === myPlayerId;
 
   useEffect(() => {
     if (isMyTurn) {
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, { toValue: 1.08, duration: 700, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
-        ])
+          Animated.timing(pulseAnim, { toValue: 1,    duration: 700, useNativeDriver: true }),
+        ]),
       ).start();
     } else {
       pulseAnim.stopAnimation();
@@ -159,12 +187,23 @@ export default function PlaygroundScene({
     }
   }, [isMyTurn]);
 
+  // Community card slots — 5 positions from layout
+  const communityPositions = layout.communityCardPositions ?? [];
+
+  // Which community card IDs are currently on the board
+  const cc = room?.communityCards;
+  const boardCardIds = new Set<number>();
+  Object.values(cc?.flop ?? []).forEach(c => boardCardIds.add(c.id));
+  if (cc?.turn)  boardCardIds.add(cc.turn.id);
+  if (cc?.river) boardCardIds.add(cc.river.id);
+
   return (
     <View style={{ width, height, backgroundColor: '#0f0f11' }}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <GestureDetector gesture={tapGesture}>
           <Canvas style={{ flex: 1 }}>
-            {/* Background */}
+
+            {/* ── Background ────────────────────────────────────────── */}
             <Group>
               <Rect x={0} y={0} width={width} height={height} color="#0f0f11" />
               {bg && (
@@ -172,7 +211,7 @@ export default function PlaygroundScene({
               )}
             </Group>
 
-            {/* Table */}
+            {/* ── Table ─────────────────────────────────────────────── */}
             <Group>
               {table ? (
                 <Image image={table} {...layout.tableRect} fit="contain" />
@@ -181,16 +220,33 @@ export default function PlaygroundScene({
               )}
             </Group>
 
-            {/* Player avatars + names */}
+            {/* ── Community card placeholder slots ───────────────────── */}
+            <Group>
+              {communityPositions.map((pos, i) => (
+                <RoundedRect
+                  key={`slot-${i}`}
+                  x={pos.x}
+                  y={pos.y}
+                  width={cardWidth}
+                  height={cardHeight}
+                  r={6}
+                  color="rgba(255,255,255,0.04)"
+                  style={{ value: 'stroke' }}
+                />
+              ))}
+            </Group>
+
+            {/* ── Player avatars + names + chips ────────────────────── */}
             <Group>
               {room &&
                 Object.entries(room.players).map(([pid, player]) => {
-                  const pos = layout.getVisualPosition(pid);
+                  const pos      = layout.getVisualPosition(pid);
                   const isActive = pid === room.activePlayer;
+                  const isDealer = Object.keys(room.players).sort()[room.dealerIndex ?? 0] === pid;
 
                   return (
                     <Group key={pid}>
-                      {/* Active player highlight ring */}
+                      {/* Active player highlight */}
                       {isActive && (
                         <Rect
                           x={pos.x - 3}
@@ -201,6 +257,7 @@ export default function PlaygroundScene({
                           style={{ value: 'stroke' }}
                         />
                       )}
+
                       {userImage && (
                         <Image
                           image={userImage}
@@ -210,6 +267,8 @@ export default function PlaygroundScene({
                           height={userSize}
                         />
                       )}
+
+                      {/* Player name */}
                       {defaultFont && (
                         <SkText
                           text={player.userName || 'Player'}
@@ -219,17 +278,50 @@ export default function PlaygroundScene({
                           color={isActive ? '#22c55e' : '#ffffff'}
                         />
                       )}
+
+                      {/* Chip count */}
+                      {defaultFont && (
+                        <SkText
+                          text={`${(player.chips ?? 0).toLocaleString()}`}
+                          x={pos.x}
+                          y={pos.y + userSize + 14}
+                          font={defaultFont}
+                          color="#fbbf24"
+                        />
+                      )}
+
+                      {/* Dealer button (D) */}
+                      {isDealer && defaultFont && (
+                        <SkText
+                          text="D"
+                          x={pos.x + userSize + 4}
+                          y={pos.y + userSize / 2}
+                          font={defaultFont}
+                          color="#fbbf24"
+                        />
+                      )}
+
+                      {/* Folded indicator */}
+                      {player.hasFolded && defaultFont && (
+                        <SkText
+                          text="FOLDED"
+                          x={pos.x}
+                          y={pos.y + userSize + 28}
+                          font={defaultFont}
+                          color="#ef4444"
+                        />
+                      )}
                     </Group>
                   );
                 })}
             </Group>
 
-            {/* Cards */}
+            {/* ── Cards ─────────────────────────────────────────────── */}
             <Group>
               {[...cards]
                 .sort((a, b) => {
-                  const indexA = visualIndexMap.get(a.meta.id);
-                  const indexB = visualIndexMap.get(b.meta.id);
+                  const indexA  = visualIndexMap.get(a.meta.id);
+                  const indexB  = visualIndexMap.get(b.meta.id);
                   const aInHand = indexA !== undefined;
                   const bInHand = indexB !== undefined;
                   if (aInHand && bInHand) return indexA! - indexB!;
@@ -252,39 +344,42 @@ export default function PlaygroundScene({
                   />
                 ))}
             </Group>
+
           </Canvas>
         </GestureDetector>
       </GestureHandlerRootView>
 
-        {/* ── Native HUD overlay ───────────────────────────────────────────── */}
+      {/* ── Native HUD overlays ───────────────────────────────────────── */}
 
-        {/* Turn pill — centered at top */}
-        <View style={hudStyles.topCenter} pointerEvents="none">
-          <TurnPill room={room} myPlayerId={myPlayerId} />
-        </View>
+      {/* Turn pill + phase badge — centered at top */}
+      <View style={hudStyles.topCenter} pointerEvents="none">
+        <TurnPill room={room} myPlayerId={myPlayerId} />
+      </View>
 
-        {/* Top-right controls: Rules + End Game */}
-        <View style={hudStyles.topRight}>
-          {onRules && (
-            <IconButton label="RULES" onPress={onRules} variant="ghost" />
-          )}
-          {showEndButton && (
-            <IconButton
-              label="END"
-              onPress={onEndGame}
-              variant="danger"
-              disabled={disableEndButton}
-            />
-          )}
-        </View>
-      </GestureHandlerRootView>
+      {/* Pot display — centered, just above the table */}
+      <View style={hudStyles.potCenter} pointerEvents="none">
+        <PotDisplay room={room} />
+      </View>
+
+      {/* Top-right: Rules + End */}
+      <View style={hudStyles.topRight}>
+        {onRules && (
+          <IconButton label="RULES" onPress={onRules} variant="ghost" />
+        )}
+        {showEndButton && (
+          <IconButton
+            label="END"
+            onPress={onEndGame}
+            variant="danger"
+            disabled={disableEndButton}
+          />
+        )}
+      </View>
     </View>
   );
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const ACCENT = '#22c55e';
-const SURFACE = '#18181b';
 
 const hudStyles = StyleSheet.create({
   topCenter: {
@@ -293,7 +388,13 @@ const hudStyles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    pointerEvents: 'none',
+  },
+  potCenter: {
+    position: 'absolute',
+    top: '38%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
   topRight: {
     position: 'absolute',
@@ -306,6 +407,24 @@ const hudStyles = StyleSheet.create({
 });
 
 const pillStyles = StyleSheet.create({
+  wrapper: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  phaseBadge: {
+    backgroundColor: 'rgba(251,191,36,0.12)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(251,191,36,0.3)',
+  },
+  phaseText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#fbbf24',
+    letterSpacing: 2,
+  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -323,23 +442,40 @@ const pillStyles = StyleSheet.create({
     backgroundColor: 'rgba(24,24,27,0.85)',
     borderColor: '#3f3f46',
   },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  dotGreen: {
-    backgroundColor: ACCENT,
-  },
-  dotGray: {
-    backgroundColor: '#52525b',
-  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  dotGreen: { backgroundColor: '#22c55e' },
+  dotGray:  { backgroundColor: '#52525b' },
   text: {
     fontSize: 11,
     fontWeight: '700',
     color: '#f4f4f5',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
+  },
+});
+
+const potStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(10,10,14,0.75)',
+    borderRadius: 12,
+    paddingVertical: 5,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#27272a',
+  },
+  label: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#4ade80',
+    letterSpacing: 1.5,
+  },
+  amount: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#f4f4f5',
   },
 });
 
@@ -360,21 +496,8 @@ const iconBtnStyles = StyleSheet.create({
     backgroundColor: 'rgba(127,29,29,0.90)',
     borderColor: '#b91c1c',
   },
-  disabled: {
-    opacity: 0.4,
-  },
-  pressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.96 }],
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#f4f4f5',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-  },
-  disabledLabel: {
-    color: '#52525b',
-  },
+  disabled:      { opacity: 0.4 },
+  pressed:       { opacity: 0.75, transform: [{ scale: 0.96 }] },
+  label:         { fontSize: 11, fontWeight: '800', color: '#f4f4f5', letterSpacing: 1.5, textTransform: 'uppercase' },
+  disabledLabel: { color: '#52525b' },
 });
