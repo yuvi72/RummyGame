@@ -115,6 +115,8 @@ export default function Home() {
     }
   }
 
+  const isBot = false;
+
   async function joinRoomFunction(roomId: number) {
     setRoomId(roomId);
     if (user?.uid && isBot) {

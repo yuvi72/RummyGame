@@ -48,7 +48,7 @@ export default function useGameModals({ room }: Params) {
 
   const closeWaitingModal = () => setWaitingRoomVisible(false);
 
-  const openRules  = () => setRulesVisible(true);
+  const openRules = () => setRulesVisible(true);
   const closeRules = () => setRulesVisible(false);
 
   const openQuitGame  = () => setQuitGameVisible(true);

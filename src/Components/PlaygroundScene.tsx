@@ -1,17 +1,4 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// PlaygroundScene.tsx  —  Texas Hold'em Poker
-//
-// CHANGES FROM RUMMY:
-//   • Added community card slots (5 face-up cards in the center)
-//   • Added pot display on the canvas
-//   • Added phase badge (PRE-FLOP / FLOP / TURN / RIVER)
-//   • Added player chip counts under each avatar
-//   • Added dealer button (D) indicator
-//   • BettingPanel is NOT rendered here — Playground.tsx places it as a
-//     native overlay below this canvas
-// ─────────────────────────────────────────────────────────────────────────────
-
-import React, { useEffect, useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import {
   Canvas,
@@ -356,25 +343,20 @@ export default function PlaygroundScene({
         <TurnPill room={room} myPlayerId={myPlayerId} />
       </View>
 
-      {/* Pot display — centered, just above the table */}
-      <View style={hudStyles.potCenter} pointerEvents="none">
-        <PotDisplay room={room} />
-      </View>
-
-      {/* Top-right: Rules + End */}
-      <View style={hudStyles.topRight}>
-        {onRules && (
-          <IconButton label="RULES" onPress={onRules} variant="ghost" />
-        )}
-        {showEndButton && (
-          <IconButton
-            label="END"
-            onPress={onEndGame}
-            variant="danger"
-            disabled={disableEndButton}
-          />
-        )}
-      </View>
+        {/* Top-right controls: Rules + End Game */}
+        <View style={hudStyles.topRight}>
+          {onRules && (
+            <IconButton label="RULES" onPress={onRules} variant="ghost" />
+          )}
+          {showEndButton && (
+            <IconButton
+              label="END"
+              onPress={onEndGame}
+              variant="danger"
+              disabled={disableEndButton}
+            />
+          )}
+        </View>
     </View>
   );
 }
