@@ -41,9 +41,8 @@ export default function useGameModals({ room }: Params) {
 
   const closeWaitingModal = () => setWaitingRoomVisible(false);
 
-  const openRules = () => setRulesVisible(true);   // ← NEW
-  const closeRules = () => setRulesVisible(false);
   const openRules = () => setRulesVisible(true);
+  const closeRules = () => setRulesVisible(false);
 
   const openQuitGame = () => setQuitGameVisible(true);
   const closeQuitGame = () => setQuitGameVisible(false);
@@ -66,9 +65,8 @@ export default function useGameModals({ room }: Params) {
     quitGameVisible,
     winningPlayer,
 
-    openRules,     // ← newly exported
-    closeRules,
     openRules,
+    closeRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,

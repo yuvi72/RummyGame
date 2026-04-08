@@ -101,18 +101,7 @@ export default function Home() {
     ]).start();
   }, []);
 
-  useEffect(() => {
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(titleAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-        Animated.timing(titleSlide, { toValue: 0, duration: 600, useNativeDriver: true }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
-        Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
-      ]),
-    ]).start();
-  }, []);
+
 
   async function createRoomFunction(roomId: number, totalPlayers: number) {
     setPlayersCount(totalPlayers);
@@ -125,6 +114,8 @@ export default function Home() {
       }
     }
   }
+
+  const isBot = false;
 
   async function joinRoomFunction(roomId: number) {
     setRoomId(roomId);
@@ -252,7 +243,7 @@ export default function Home() {
         {/* Bottom version tag */}
         <Text style={styles.versionTag}>v1.0  ·  2–6 Players</Text>
       </View>
-    </ImageBackground>
+    </>
   );
 }
 

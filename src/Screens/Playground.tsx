@@ -4,10 +4,11 @@
 import { matchFont, SkImage, useImage } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { SharedValue, useSharedValue } from 'react-native-reanimated';
+import { SharedValue, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CardMeta, CardState, useDeck } from '../constants/cardTypes';
+import { CardMeta, CardState, useDeck, CARD_DECK_META } from '../constants/cardTypes';
+import { RoomData } from '../Backend/schema';
 import EndModal from '../Modals/EndModal';
 import { useUser } from '../context/UserContext';
 import { NetworkCard, useGameStarted } from '../Backend/useGameStarted';
@@ -15,7 +16,6 @@ import { NetworkCard, useGameStarted } from '../Backend/useGameStarted';
 import { getDatabase, ref, update, set } from '@react-native-firebase/database';
 import { getApp } from '@react-native-firebase/app';
 import WaitingModal from '../Modals/WaitingModal';
-import { getHandForPlayer } from '../Utility/getPlayerHands';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { RootStackParamList } from '../navigators/types';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -26,7 +26,8 @@ import PlaygroundScene from '../Components/PlaygroundScene';
 import useGameRoomSync from '../hooks/useGameRoomSync';
 import useGameActions from '../hooks/useGameActions';
 import useGameModals from '../hooks/useGameModals';
-import { toggleReady, startGameIfAllReady } from '../Backend/useGameActions'; 
+// import { toggleReady, startGameIfAllReady } from '../Backend/useGameActions';
+
 
 export type CardData = {
   meta: CardMeta;
@@ -66,9 +67,8 @@ export default function Playground() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
-  const cardDeck = useDeck();
-
-  const bg = useImage(require('../../assets/poker-bg.png'));
+  const cardDeck   = useDeck();
+  const bg         = useImage(require('../../assets/poker-bg.png'));
   const backCardImg = useImage(require('../../assets/cardBackground.png'));
   const table = useImage(require('../../assets/table.png'));
   const userImage = useImage(require('../../assets/user.png'));
@@ -101,14 +101,13 @@ export default function Playground() {
   const { user } = useUser();
 
   const playersOpenedCards = useSharedValue(0);
-
-  const isHost = room?.hostUid === user?.uid;
+  // const isHost = room?.hostUid === user?.uid;
 
   const handleToggleReady = async (value: boolean) => {
     if (!room || !myPlayerId) return;
 
     try {
-      await toggleReady(room.roomId, myPlayerId, value);
+      await update(ref(db, `room/${roomId}/players/${myPlayerId}`), { ready: value });
     } catch (err) {
       console.log('Toggle ready failed:', err);
     }
@@ -118,7 +117,9 @@ export default function Playground() {
     if (!room || !user?.uid) return;
 
     try {
-      await startGameIfAllReady(room.roomId, user.uid);
+      const allReady = Object.values(room.players).every(p => p.ready);
+      if (!allReady) throw new Error('Not all players are ready');
+      await update(ref(db, `room/${roomId}`), { status: 'playing' });
     } catch (err: any) {
       console.log('Start game failed:', err.message);
     }
@@ -140,7 +141,6 @@ export default function Playground() {
     quitGameVisible,
     winningPlayer,
     closeRules,
-    openRules,
     openQuitGame,
     closeQuitGame,
     closeEndGame,
@@ -228,11 +228,20 @@ export default function Playground() {
     room,
   });
 
+  const getHandForPlayer = (roomData: RoomData, pid: string): CardMeta[] => {
+    const handCards = roomData.players[pid]?.handCards;
+    if (!handCards) return [];
+    return Object.values(handCards)
+      .filter(Boolean)
+      .map((c: any) => CARD_DECK_META[c.id])
+      .filter((m): m is CardMeta => m != null);
+  };
+
   const getWinner = (clickedPlayer: playerId): playerId | undefined => {
     if (!room) return;
     const scores = Object.keys(room.players).map(pid => {
       const hand = getHandForPlayer(room, pid);
-      const score = hand.reduce((sum, c) => sum + c.priority, 0);
+      const score = hand.reduce((sum: number, c: CardMeta) => sum + c.priority, 0);
       return { playerId: pid, score };
     });
     const minScore = Math.min(...scores.map(s => s.score));
@@ -284,20 +293,22 @@ export default function Playground() {
     setRevealAllCards,
   });
 
-  const tapGesture = Gesture.Tap()
-    .maxDuration(250)
-    .runOnJS(true)
-    .onStart(e => {
-      if (
-        quitGameVisible ||
-        endGameVisible ||
-        rulesVisible ||
-        waitingRoomVisible
-      ) {
-        return;
-      }
-      onTap(e.x, e.y);
-    });
+  const tapGesture = Gesture.Tap().onEnd((e) => {
+    runOnJS(onTap)(e.x, e.y);
+  });
+
+  // ── Ready / start (waiting room)──────────────────────────────────────────
+  // const handleToggleReady = async (value: boolean) => {
+  //   if (!room || !myPlayerId) return;
+  //   try { await toggleReady(room.roomId, myPlayerId, value); }
+  //   catch (err) { console.log('Toggle ready failed:', err); }
+  // };
+
+  // const handleStartGame = async () => {
+  //   if (!room || !user?.uid) return;
+  //   try { await startGameIfAllReady(room.roomId, user.uid); }
+  //   catch (err: any) { console.log('Start game failed:', err.message); }
+  // };
 
   const resetAllCards = () => {
     cards.forEach(card => {
@@ -423,14 +434,15 @@ export default function Playground() {
 
       {rulesVisible && <RulesModal visible={rulesVisible} onClose={closeRules} />}
 
-      {room?.status === 'waiting' && !endGameVisible && (
+      {room && room.status === 'waiting' && !endGameVisible && (
         <WaitingModal
           visible={waitingRoomVisible}
-          onClose={handleCancel}
-          heading="Join Room"
-          button1="Cancel"
-          playerCount={totalPlayers}
-          joinedPlayers={joinedPlayers}
+          room={room}
+          myPlayerId={myPlayerId}
+          isHost={room.hostUid === user?.uid || null}
+          onLeave={handleCancel}
+          onToggleReady={handleToggleReady}
+          onStartGame={handleStartGame}
         />
       )}
 
