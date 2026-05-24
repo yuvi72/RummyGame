@@ -28,16 +28,20 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
           
-      # OPTIONAL BUT RECOMMENDED: Cache Gradle to speed up future builds
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
       - name: Decode Keystore
         run: |
           # Creates the keystore file from the GitHub Secret
+          # Make sure you have added KEYSTORE_BASE64 to your repository secrets!
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/my-release-key.keystore
 
       - name: Build and Sign Release APK
+        # Clear default NDK paths to force Gradle to use ndkVersion 26 from your build.gradle
+        env:
+          ANDROID_NDK_HOME: ''
+          ANDROID_NDK_ROOT: ''
         run: |
           cd android
           chmod +x gradlew
@@ -54,6 +58,7 @@ jobs:
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
+        if: always() 
         with:
           name: app-release
           path: android/app/build/outputs/apk/release/*.apk
