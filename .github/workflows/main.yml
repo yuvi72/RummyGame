@@ -1,4 +1,4 @@
-Name: Build Release APK
+name: Build Release APK
 
 on:
   push:
@@ -27,32 +27,33 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          
+      # OPTIONAL BUT RECOMMENDED: Cache Gradle to speed up future builds
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Decode Keystore
+        run: |
+          # Creates the keystore file from the GitHub Secret
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/my-release-key.keystore
 
       - name: Build and Sign Release APK
         run: |
           cd android
-          # 1. Generate a temporary keystore file
-          keytool -genkeypair -v -keystore my-release-key.keystore -alias my-key-alias -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Android,O=Android,C=US"
-          
-          # 2. Make gradlew executable
           chmod +x gradlew
           
-          # 3. Clean and Build Release (with memory limits and detailed logging)
-          # --no-daemon and JVM args prevent GitHub Actions from running out of memory
-          # --info prints the exact C++ CMake errors if it fails again
+          # Clean and Build Release
           ./gradlew clean assembleRelease \
             --no-daemon \
             --info \
             -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError" \
-            -Pandroid.injected.signing.store.file=$(pwd)/my-release-key.keystore \
-            -Pandroid.injected.signing.store.password=123456 \
-            -Pandroid.injected.signing.key.alias=my-key-alias \
-            -Pandroid.injected.signing.key.password=123456
+            -Pandroid.injected.signing.store.file=$(pwd)/app/my-release-key.keystore \
+            -Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }} \
+            -Pandroid.injected.signing.key.alias=${{ secrets.KEY_ALIAS }} \
+            -Pandroid.injected.signing.key.password=${{ secrets.KEY_PASSWORD }}
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
-        # Add 'if: always()' so you can grab logs/artifacts even if the build fails
-        if: always() 
         with:
           name: app-release
           path: android/app/build/outputs/apk/release/*.apk
