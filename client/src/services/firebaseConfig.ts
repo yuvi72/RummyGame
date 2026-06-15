@@ -12,7 +12,7 @@
 import { getAuth } from '@react-native-firebase/auth';
 import { getDatabase } from '@react-native-firebase/database';
 
-export const USE_EMULATOR = true;
+export const USE_EMULATOR = false;
 const PROJECT_ID = 'rummygame-d8a27';
 const EMU_HOST = 'localhost'; // forwarded to the dev machine via `adb reverse`
 
