@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import express from 'express';
-import { initializeApp, cert } from 'firebase-admin/app';
+import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { ApiError, HANDLERS } from './poker/handlers';
@@ -33,24 +33,31 @@ if (dbEmu) {
     process.env.DATABASE_URL ||
     `https://${PROJECT}-default-rtdb.asia-southeast1.firebasedatabase.app`;
   const saJson = process.env.SERVICE_ACCOUNT_JSON;
+  // A Render "Secret File" is mounted at /etc/secrets/<name>; point
+  // GOOGLE_APPLICATION_CREDENTIALS at it (or set SERVICE_ACCOUNT_JSON directly).
+  const adcPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
-  // Fail fast with a clear message instead of silently falling back to
-  // applicationDefault(), which hangs forever on a non-GCP host (no metadata server).
-  if (!saJson || saJson.trim().length < 2) {
+  if (saJson && saJson.trim().length > 1) {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(saJson);
+    } catch {
+      throw new Error('SERVICE_ACCOUNT_JSON is not valid JSON — paste the entire key file contents.');
+    }
+    initializeApp({ credential: cert(parsed), databaseURL });
+    console.log('⚙️  server: production RTDB', databaseURL, '| service account (env):', parsed.client_email);
+  } else if (adcPath) {
+    // firebase-admin's applicationDefault() reads the file at GOOGLE_APPLICATION_CREDENTIALS.
+    initializeApp({ credential: applicationDefault(), databaseURL });
+    console.log('⚙️  server: production RTDB', databaseURL, '| credentials from file:', adcPath);
+  } else {
     throw new Error(
-      'SERVICE_ACCOUNT_JSON env var is missing. Paste your Firebase service-account ' +
-      'key JSON into it (Render → Environment). See Backend/DEPLOY.md.',
+      'No Firebase credentials found. Either set the env var SERVICE_ACCOUNT_JSON to your ' +
+      'service-account key JSON, OR add the key as a Render Secret File and set the env var ' +
+      'GOOGLE_APPLICATION_CREDENTIALS to its path (e.g. /etc/secrets/service-account.json). ' +
+      'See Backend/DEPLOY.md.',
     );
   }
-  let parsed: any;
-  try {
-    parsed = JSON.parse(saJson);
-  } catch {
-    throw new Error('SERVICE_ACCOUNT_JSON is not valid JSON — paste the entire key file contents.');
-  }
-
-  initializeApp({ credential: cert(parsed), databaseURL });
-  console.log('⚙️  server: production RTDB', databaseURL, '| service account:', parsed.client_email);
 
   // Async boot self-check (logs only) so RTDB connectivity issues are visible.
   (async () => {
