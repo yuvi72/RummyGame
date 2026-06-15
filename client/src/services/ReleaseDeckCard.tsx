@@ -1,0 +1,61 @@
+import { getDatabase, ref, update } from '@react-native-firebase/database';
+import { getApp } from '@react-native-firebase/app';
+import { RoomData } from '../../../shared/types/schema'; 
+import { getHandForPlayer } from '../../../shared/utils/getPlayerHands';
+import { getNextHandIndex } from '../../../shared/utils/getNextHandIndex';
+import { Card } from 'src/hooks/useDeck';
+
+export async function ReleaseOneMoreCard(
+  room: RoomData,
+  roomId: number,
+  myPlayerId: string,
+  cardDeck: Card[],
+) {
+  // const cardDeck = useDeck();
+  const db = getDatabase(getApp());
+
+  if (!room || !room.deck?.order || !room.activePlayer) {
+    console.log('[Release] Room not ready');
+    return;
+  }
+
+  if (room?.status === 'ended') return;
+
+  if (!myPlayerId || !room.players[myPlayerId]) {
+    console.log('[Release] Player not registered');
+    return;
+  }
+
+  if (room.activePlayer !== myPlayerId) {
+    console.log('[Release] Not your turn');
+    return;
+  }
+
+  const handCards = getHandForPlayer(room, myPlayerId);
+  const targetCardId = room.deck.order[0];
+
+  if (targetCardId == null) {
+    console.log('[Release] No cards left in deck');
+    return;
+  }
+
+  const nextIndex = getNextHandIndex(handCards);
+
+  const updates: Record<string, any> = {
+    [`players/${myPlayerId}/handCards/${targetCardId}`]: {
+      id: targetCardId,
+      owner: myPlayerId,
+      state: 'hand',
+      indexInHand: nextIndex,
+      priority: cardDeck[targetCardId].priority,
+    },
+    deck: {
+      order: room.deck.order.slice(1),
+    },
+    cardSent: true,
+    turnNumber: (room.turnNumber ?? 0) + 1,
+  };
+
+  await update(ref(db, `room/${roomId}`), updates);
+}
+
