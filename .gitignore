@@ -41,6 +41,17 @@ node_modules/
 npm-debug.log
 yarn-error.log
 
+# Compiled Cloud Functions / server output (rebuilt on deploy)
+lib/
+
+# Firebase emulator / debug logs
+*-debug.log
+.firebase/
+firebase-debug.log
+firestore-debug.log
+database-debug.log
+ui-debug.log
+
 # fastlane
 #
 # It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the

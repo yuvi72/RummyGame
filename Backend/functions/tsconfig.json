@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "target": "es2021",
+    "lib": ["es2021"],
+    "moduleResolution": "node",
+    "outDir": "lib",
+    "rootDir": "../..",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "noUnusedLocals": false
+  },
+  "comment": "Legacy src/room, src/game, src/cards are abandoned client-SDK stubs and are intentionally excluded; new authoritative logic lives in src/index.ts and src/poker.",
+  "include": [
+    "src/index.ts",
+    "src/server.ts",
+    "src/poker/**/*",
+    "../../shared/poker/**/*",
+    "../../shared/types/**/*",
+    "../../shared/constants/**/*",
+    "../../shared/utils/handEvaluator.ts"
+  ]
+}

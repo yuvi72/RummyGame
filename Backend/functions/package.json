@@ -1,0 +1,23 @@
+{
+  "name": "rummy-functions",
+  "version": "1.0.0",
+  "main": "lib/Backend/functions/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "start": "node lib/Backend/functions/src/server.js"
+  },
+  "dependencies": {
+    "@types/express": "^4.17.25",
+    "express": "^4.22.2",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.6.0"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.35.1",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": "20"
+  }
+}

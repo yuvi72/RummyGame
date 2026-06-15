@@ -1,0 +1,21 @@
+# Render Blueprint for the poker backend (free, no Firebase Blaze required).
+# Render reads this file from the repo root. After connecting the repo, set the
+# secret SERVICE_ACCOUNT_JSON in the dashboard (it is marked sync:false below).
+services:
+  - type: web
+    name: rummy-poker-backend
+    runtime: node
+    plan: free
+    rootDir: Backend/functions
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: GCLOUD_PROJECT
+        value: rummygame-d8a27
+      - key: DATABASE_URL
+        value: https://rummygame-d8a27-default-rtdb.asia-southeast1.firebasedatabase.app
+      # Paste your Firebase service-account key JSON here in the Render dashboard
+      # (Project Settings → Service accounts → Generate new private key).
+      - key: SERVICE_ACCOUNT_JSON
+        sync: false
