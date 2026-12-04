@@ -4,7 +4,12 @@ import {
   runTransaction,
   update,
 } from '@react-native-firebase/database';
-import { getRoomSnap, UpdateRoomData } from '../services/db.service';
+import {
+  getRoomSnap,
+  removeOpenRoom,
+  UpdateRoomData,
+  upsertOpenRoom,
+} from '../services/db.service';
 import Snackbar from 'react-native-snackbar';
 import { RoomData } from './schema';
 
@@ -39,6 +44,7 @@ export async function createRoom(
       return false;
     }
     await UpdateRoomData(roomId, roomObj);
+    await upsertOpenRoom(roomId, 0, playersCount);
     return true;
   } catch (error) {
     console.error('createRoom error:', error);
@@ -57,6 +63,7 @@ export const JoinRoom = async (
   const roomData:RoomData|null = await getRoomSnap(roomId);
 
   if (roomData === null) {
+    await removeOpenRoom(roomId);
     // console.error('Room does not exist');
     Snackbar.show({
       text: 'Room does not exist',
@@ -114,6 +121,15 @@ export const JoinRoom = async (
       players: updatedPlayers,
       status: newStatus,
     });
+    if (isNowFull || newStatus !== 'waiting') {
+      await removeOpenRoom(roomId);
+    } else {
+      await upsertOpenRoom(
+        roomId,
+        Object.keys(updatedPlayers).length,
+        roomData.playerCount,
+      );
+    }
     return {
       gameStart: true,
       playerCount: roomData.playerCount,
@@ -134,6 +150,7 @@ export const JoinRoomBot = async (roomId: number) => {
   const roomData = await getRoomSnap(roomId);
 
   if (roomData === null) {
+    await removeOpenRoom(roomId);
     // console.error('Room does not exist');
     Snackbar.show({
       text: 'Room does not exist',
@@ -172,6 +189,15 @@ export const JoinRoomBot = async (roomId: number) => {
       players: updatedPlayers,
       status: newStatus,
     });
+    if (isNowFull || newStatus !== 'waiting') {
+      await removeOpenRoom(roomId);
+    } else {
+      await upsertOpenRoom(
+        roomId,
+        Object.keys(updatedPlayers).length,
+        roomData.playerCount,
+      );
+    }
     return {
       gameStart: true,
       playerCount: roomData.playerCount,

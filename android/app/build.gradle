@@ -2,7 +2,13 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 // Apply this AFTER the android application plugin
-apply plugin: "com.google.gms.google-services" 
+apply plugin: "com.google.gms.google-services"
+
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
 
 react {
     autolinkLibrariesWithApp()
@@ -14,14 +20,14 @@ def enableProguardInReleaseBuilds = false
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
-    namespace "com.rummygame"
+    namespace "com.bazzix"
 
     ndkVersion = "27.1.12297006"
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
     defaultConfig {
-        applicationId "com.rummygame"
+        applicationId "com.bazzix"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -35,6 +41,15 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        release {
+            def storeFileName = keystoreProperties['storeFile'] ?: findProperty('MYAPP_UPLOAD_STORE_FILE')
+            if (storeFileName) {
+                storeFile file(storeFileName)
+                storePassword keystoreProperties['storePassword'] ?: findProperty('MYAPP_UPLOAD_STORE_PASSWORD')
+                keyAlias keystoreProperties['keyAlias'] ?: findProperty('MYAPP_UPLOAD_KEY_ALIAS')
+                keyPassword keystoreProperties['keyPassword'] ?: findProperty('MYAPP_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
@@ -42,7 +57,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile(
                 "proguard-android.txt"

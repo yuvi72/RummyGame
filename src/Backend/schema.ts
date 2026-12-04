@@ -38,6 +38,13 @@ export type RoomData = {
   };
 };
 
+export type OpenRoomData = {
+  roomId: number;
+  playersJoined: number;
+  totalPlayers: number;
+  status: 'waiting';
+};
+
 export type Player = {
   userId: string;
   userName: string;

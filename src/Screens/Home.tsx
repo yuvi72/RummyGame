@@ -170,7 +170,6 @@ export default function Home() {
         <SuitBadge suit="♠" style={styles.cornerTL} />
         <SuitBadge suit="♥" style={styles.cornerTR} red />
         <SuitBadge suit="♦" style={styles.cornerBL} red />
-        <SuitBadge suit="♣" style={styles.cornerBR} />
 
         {/* Subtle grid-line background overlay */}
         <View style={styles.gridOverlay} pointerEvents="none" />
@@ -190,7 +189,7 @@ export default function Home() {
             ))}
           </View>
 
-          <Text style={styles.gameTitle}>RUMMY</Text>
+          <Text style={styles.gameTitle}>BaaziX</Text>
           <View style={styles.titleUnderline} />
           <Text style={styles.tagline}>Deal · Draw · Dominate</Text>
         </Animated.View>
@@ -240,6 +239,21 @@ export default function Home() {
           />
         </Animated.View>
 
+        {/* Bottom-right settings gear */}
+        <Pressable
+          onPress={() => navigation.navigate('Settings')}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.settingsGearBtn,
+            { bottom: Math.max(insets.bottom + 20, 44) },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Text style={styles.settingsGearIcon}>{'\u2699\uFE0E'}</Text>
+        </Pressable>
+
         {/* Bottom version tag */}
         <Text style={styles.versionTag}>v1.0  ·  2–6 Players</Text>
       </View>
@@ -265,7 +279,6 @@ const styles = StyleSheet.create({
   cornerTL: { position: 'absolute', top: 48, left: 24 },
   cornerTR: { position: 'absolute', top: 48, right: 24 },
   cornerBL: { position: 'absolute', bottom: 48, left: 24 },
-  cornerBR: { position: 'absolute', bottom: 48, right: 24 },
 
   // ── Subtle grid overlay ──
   gridOverlay: {
@@ -295,11 +308,10 @@ const styles = StyleSheet.create({
     color: '#7f1d1d',
   },
   gameTitle: {
-    fontSize: 64,
+    fontSize: 56,
     fontWeight: '900',
     color: '#f4f4f5',
-    letterSpacing: 14,
-    textTransform: 'uppercase',
+    letterSpacing: 8,
   },
   titleUnderline: {
     width: 80,
@@ -372,6 +384,23 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
     marginBottom: 32,
+  },
+  settingsGearBtn: {
+    position: 'absolute',
+    right: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: SURFACE,
+    borderWidth: 1,
+    borderColor: '#27272a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  settingsGearIcon: {
+    fontSize: 20,
+    color: '#a1a1aa',
   },
 
   // ── Version tag ──

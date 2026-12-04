@@ -1,6 +1,5 @@
 import {
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +9,7 @@ import {
   ScrollView,
 } from 'react-native';
 import React, { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../navigators/types';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -26,6 +26,7 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const navigation = useNavigation<NavigationProp>();
+  const insets = useSafeAreaInsets();
 
   const handleSignup1 = async () => {
     if (!username || !email || !password) {
@@ -58,7 +59,6 @@ export default function Signup() {
       if (!result) return;
 
       Snackbar.show({ text: 'Account created successfully!', duration: 2000, textColor: '#FFFFFF', backgroundColor: '#14532d' });
-      navigation.navigate('Home');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong';
       Snackbar.show({ text: message, duration: 2000, textColor: '#FFFFFF', backgroundColor: '#7f1d1d' });
@@ -79,12 +79,18 @@ export default function Signup() {
       </View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.keyboardView}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top + 16, 24),
+              paddingBottom: Math.max(insets.bottom + 16, 24),
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           {/* Header */}
@@ -95,7 +101,7 @@ export default function Signup() {
               <Text style={styles.suitAccentRed}>♦</Text>
               <Text style={styles.suitAccent}>♣</Text>
             </View>
-            <Text style={styles.appName}>RUMMY</Text>
+            <Text style={styles.appName}>BaaziX</Text>
             <Text style={styles.appSub}>CARD GAME</Text>
           </View>
 
@@ -162,7 +168,7 @@ export default function Signup() {
 
             <TouchableOpacity
               style={styles.loginLink}
-              onPress={() => navigation.navigate('Login')}
+              onPress={() => navigation.replace('Login')}
               activeOpacity={0.7}
             >
               <Text style={styles.loginLinkText}>
@@ -204,10 +210,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 40,
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 24,
   },
   header: {
     alignItems: 'center',

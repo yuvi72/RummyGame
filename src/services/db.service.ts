@@ -1,6 +1,8 @@
-import { RoomData } from '../Backend/schema'; 
+import { getApp } from '@react-native-firebase/app';
+import { OpenRoomData, RoomData } from '../Backend/schema';
 import { get, getDatabase, ref, set } from '@react-native-firebase/database';
-const db = getDatabase();
+
+const getDb = () => getDatabase(getApp());
 
 // export function UpdateDeck(roomId: number, deck: CardData[]) {
 //   const roomRef = ref(db, `room/${roomId}`);
@@ -24,7 +26,7 @@ const db = getDatabase();
 //   state: string,
 //   faceup: boolean,
 // ) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner,
@@ -38,7 +40,7 @@ const db = getDatabase();
 //   cardId: number,
 //   newOwner: string,
 // ) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner: newOwner,
@@ -51,7 +53,7 @@ const db = getDatabase();
 //   cardId: number,
 //   newOwner: string,
 // ) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner: newOwner,
@@ -61,7 +63,7 @@ const db = getDatabase();
 // }
 
 // export function updateCardPlayerToPrev(roomId: number, cardId: number) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner: 'unset',
@@ -70,7 +72,7 @@ const db = getDatabase();
 //   });
 // }
 // export function updateCardPlayerToAbondended(roomId: number, cardId: number) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner: 'unset',
@@ -81,7 +83,7 @@ const db = getDatabase();
 
 // // getting card data from its id
 // export function getCardData(roomId: number, cardId: number) {
-//   const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+//   const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
 //   update(cardRef, {
 //     owner: 'unset',
@@ -92,7 +94,7 @@ const db = getDatabase();
 
 // function to get current snap of room
 export async function getRoomSnap(roomId: number): Promise<RoomData | null> {
-  const roomRef = ref(db, `room/${roomId}`);
+  const roomRef = ref(getDb(), `room/${roomId}`);
   const snapshot = await get(roomRef);
 
   if (!snapshot.exists()) {
@@ -104,7 +106,7 @@ export async function getRoomSnap(roomId: number): Promise<RoomData | null> {
 
 // function to get current snap of card
 export async function getPlayerSnap(roomId: number, playerInfo: string) {
-  const cardRef = ref(db, `room/${roomId}/players/${playerInfo}`);
+  const cardRef = ref(getDb(), `room/${roomId}/players/${playerInfo}`);
 
   const snapshot = await cardRef.once('value');
   if (snapshot.exists()) {
@@ -120,7 +122,7 @@ export async function getCardSnap(
   faceup: boolean,
   indexInHand: number,
 ) {
-  const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+  const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
   const snapshot = await cardRef.once('value');
   if (snapshot.exists()) {
@@ -137,7 +139,7 @@ export async function UpdateCardData(
   faceup: boolean,
   indexInHand: number,
 ) {
-  const cardRef = ref(db, `room/${roomId}/cards/${cardId}`);
+  const cardRef = ref(getDb(), `room/${roomId}/cards/${cardId}`);
 
   await cardRef.update({
     owner,
@@ -148,19 +150,43 @@ export async function UpdateCardData(
 }
 
 export async function UpdateRoomData(roomId: number, room: RoomData) {
-  const roomRef = ref(db, `room/${roomId}`);
+  const roomRef = ref(getDb(), `room/${roomId}`);
   await set(roomRef, room).finally(() => {
     return true;
   });
 }
 
-export async function getAvailableRooms() {
-  const allRef = ref(db, 'room');
+export async function upsertOpenRoom(
+  roomId: number,
+  playersJoined: number,
+  totalPlayers: number,
+): Promise<void> {
+  const openRoomRef = ref(getDb(), `openRooms/${roomId}`);
+  const payload: OpenRoomData = {
+    roomId,
+    playersJoined,
+    totalPlayers,
+    status: 'waiting',
+  };
+  await set(openRoomRef, payload);
+}
+
+export async function removeOpenRoom(roomId: number): Promise<void> {
+  const openRoomRef = ref(getDb(), `openRooms/${roomId}`);
+  await set(openRoomRef, null);
+}
+
+export async function getAvailableRooms(): Promise<
+  Record<string, OpenRoomData | null> | (OpenRoomData | null)[]
+> {
+  const allRef = ref(getDb(), 'openRooms');
 
   const snapshot = await get(allRef);
+  console.log('🚀 ~ getAvailableRooms ~ exists:', snapshot.exists());
+  console.log('🚀 ~ getAvailableRooms ~ val:', JSON.stringify(snapshot.val()));
 
   if (!snapshot.exists()) {
-    return [];
+    return {};
   }
 
   return snapshot.val();

@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Canvas,
   Group,
@@ -71,7 +72,7 @@ function TurnPill({
       ]}
     >
       <View style={[pillStyles.dot, isMyTurn ? pillStyles.dotGreen : pillStyles.dotGray]} />
-      <Text style={pillStyles.text}>
+      <Text style={pillStyles.text} numberOfLines={1}>
         {isMyTurn ? 'YOUR TURN' : `${activePlayerName}'S TURN`}
       </Text>
     </View>
@@ -137,6 +138,7 @@ export default function PlaygroundScene({
   onRules,
   myPlayerId,
 }: PlaygroundSceneProps) {
+  const insets = useSafeAreaInsets();
   // Pulse animation for active-turn badge
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
@@ -257,25 +259,29 @@ export default function PlaygroundScene({
       </GestureHandlerRootView>
 
         {/* ── Native HUD overlay ───────────────────────────────────────────── */}
+        <View
+          style={[hudStyles.topBar, { top: Math.max(insets.top, 12) + 6 }]}
+          pointerEvents="box-none"
+        >
+          {/* Turn pill — top left */}
+          <View style={hudStyles.topLeft} pointerEvents="none">
+            <TurnPill room={room} myPlayerId={myPlayerId} />
+          </View>
 
-        {/* Turn pill — centered at top */}
-        <View style={hudStyles.topCenter} pointerEvents="none">
-          <TurnPill room={room} myPlayerId={myPlayerId} />
-        </View>
-
-        {/* Top-right controls: Rules + End Game */}
-        <View style={hudStyles.topRight}>
-          {onRules && (
-            <IconButton label="RULES" onPress={onRules} variant="ghost" />
-          )}
-          {showEndButton && (
-            <IconButton
-              label="END"
-              onPress={onEndGame}
-              variant="danger"
-              disabled={disableEndButton}
-            />
-          )}
+          {/* Top-right controls: Rules + End Game */}
+          <View style={hudStyles.topRight}>
+            {onRules && (
+              <IconButton label="RULES" onPress={onRules} variant="ghost" />
+            )}
+            {showEndButton && (
+              <IconButton
+                label="END"
+                onPress={onEndGame}
+                variant="danger"
+                disabled={disableEndButton}
+              />
+            )}
+          </View>
         </View>
     </View>
   );
@@ -286,18 +292,20 @@ const ACCENT = '#22c55e';
 const SURFACE = '#18181b';
 
 const hudStyles = StyleSheet.create({
-  topCenter: {
+  topBar: {
     position: 'absolute',
-    top: 16,
-    left: 0,
-    right: 0,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    pointerEvents: 'none',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  topLeft: {
+    flexShrink: 1,
+    maxWidth: '52%',
   },
   topRight: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
@@ -339,6 +347,7 @@ const pillStyles = StyleSheet.create({
     color: '#f4f4f5',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
 });
 

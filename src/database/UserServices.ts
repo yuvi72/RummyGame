@@ -1,6 +1,5 @@
-import { Alert } from 'react-native';
 import firestore from '@react-native-firebase/firestore';
-import auth from '@react-native-firebase/auth'; // Import globally
+import auth, { EmailAuthProvider } from '@react-native-firebase/auth'; // Import globally
 import Snackbar from 'react-native-snackbar';
 
 export const handleSignUp = async (
@@ -33,48 +32,69 @@ export const handleSignUp = async (
         textColor: '#FFFFFF',
         backgroundColor: '#F59E0B',
       });
-
-      // Alert.alert('That email address is already in use!');
+      return undefined;
     }
-    console.error(error);
+    throw new Error(error?.message || 'Failed to create account');
   }
 };
 
 export const handleLogin = async (email: string, password: string) => {
   try {
     const userCredential = await auth().signInWithEmailAndPassword(
-      email,
+      email.trim(),
       password,
     );
 
-    const { uid } = userCredential.user;
+    const { uid, email: authEmail } = userCredential.user;
 
     // Fetch the username from Firestore
     const userDoc = await firestore().collection('users').doc(uid).get();
-    console.log("🚀 ~ handleLogin ~ userDoc:", userDoc)
 
-    if (userDoc.exists) {
+    if (userDoc.exists()) {
       const userData = userDoc.data();
-      // console.log("🚀 ~ handleLogin ~ userData:", userData)
-      // console.log('Welcome back, ' + userData?.username);
 
-      const finalUser = {
-        uid:uid,
-        username:username,
-        ...userData
+      return {
+        uid,
+        email: authEmail ?? email.trim(),
+        username: userData?.username ?? '',
+        ...userData,
       };
-      console.log(`welcome back ${finalUser.username} ji`);
-      return finalUser;
     }
-  } catch (error) {
-     Snackbar.show({
-        text: 'Invalid email or password',
-        duration: 2000,
-        textColor: '#FFFFFF',
-        backgroundColor: '#DC2626',
-      });
 
-    
-    
+    return {
+      uid,
+      email: authEmail ?? email.trim(),
+      username: '',
+    };
+  } catch (error: any) {
+    const message =
+      error?.code === 'auth/network-request-failed'
+        ? 'Network error. Please check your connection.'
+        : 'Invalid email or password';
+    Snackbar.show({
+      text: message,
+      duration: 2000,
+      textColor: '#FFFFFF',
+      backgroundColor: '#DC2626',
+    });
+    return null;
   }
+};
+
+export const handleSignOut = async () => {
+  await auth().signOut();
+};
+
+export const handleDeleteAccount = async (password: string) => {
+  const currentUser = auth().currentUser;
+  if (!currentUser || !currentUser.email) {
+    throw new Error('No authenticated user found. Please sign in again.');
+  }
+
+  const credential = EmailAuthProvider.credential(currentUser.email, password);
+  await currentUser.reauthenticateWithCredential(credential);
+
+  // Delete Firestore user doc while auth token is still valid, then delete auth account.
+  await firestore().collection('users').doc(currentUser.uid).delete();
+  await currentUser.delete();
 };

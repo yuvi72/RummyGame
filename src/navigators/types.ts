@@ -4,4 +4,7 @@ export type RootStackParamList = {
   SignUp: undefined;
   Home: undefined;
   Playground: { roomid: number; playerCount: number };
+  Settings: undefined;
+  PrivacyPolicy: undefined;
+  DeleteAccount: undefined;
 };

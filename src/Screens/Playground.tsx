@@ -14,6 +14,7 @@ import { useUser } from '../context/UserContext';
 import { NetworkCard, useGameStarted } from '../Backend/useGameStarted';
 
 import { getDatabase, ref, update, set } from '@react-native-firebase/database';
+import { removeOpenRoom, upsertOpenRoom } from '../services/db.service';
 import { getApp } from '@react-native-firebase/app';
 import WaitingModal from '../Modals/WaitingModal';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -120,6 +121,7 @@ export default function Playground() {
       const allReady = Object.values(room.players).every(p => p.ready);
       if (!allReady) throw new Error('Not all players are ready');
       await update(ref(db, `room/${roomId}`), { status: 'playing' });
+      await removeOpenRoom(roomId);
     } catch (err: any) {
       console.log('Start game failed:', err.message);
     }
@@ -326,9 +328,13 @@ export default function Playground() {
     resetAllCards();
     resetAllModals();
     playersOpenedCards.value = 0;
-    await set(ref(db, `room/${roomId}`), null);
-    // setGameStarted(false);
-    navigation.navigate('Home');
+    try {
+      await set(ref(db, `room/${roomId}`), null);
+      await removeOpenRoom(roomId);
+    } catch (err) {
+      console.log('returnToMenu cleanup error:', err);
+    }
+    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
   }
 
   async function newGame() {
@@ -366,6 +372,12 @@ export default function Playground() {
       cardSent: null,
       result: null,
     });
+    const remainingCount = Object.keys(resetPlayers).length;
+    if (remainingCount < room.playerCount) {
+      await upsertOpenRoom(roomId, remainingCount, room.playerCount);
+    } else {
+      await removeOpenRoom(roomId);
+    }
   }
 
   async function handleResult() {
@@ -379,8 +391,21 @@ export default function Playground() {
     closeWaitingModal();
     if (!room?.players) return;
     playersOpenedCards.value = 0;
-    await set(ref(db, `room/${roomId}/players/${myId}`), null);
-    navigation.navigate('Home');
+    const playerKey = myId || myPlayerId;
+    await set(ref(db, `room/${roomId}/players/${playerKey}`), null);
+    const remainingCount = Object.keys(room.players).filter(
+      k => k !== playerKey,
+    ).length;
+    if (remainingCount === 0) {
+      await removeOpenRoom(roomId);
+    } else {
+      await upsertOpenRoom(
+        roomId,
+        remainingCount,
+        room.playerCount ?? totalPlayers,
+      );
+    }
+    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
   }
 
   return (
@@ -420,6 +445,7 @@ export default function Playground() {
           player={winningPlayer}
           onClose={handleResult}
           onProceed={() => newGame()}
+          mainMenu={returnToMenu}
           heading="Game Ended"
           message={
             room?.result?.reason === 'manual-end'

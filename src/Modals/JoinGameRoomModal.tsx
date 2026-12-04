@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { getAvailableRooms } from '../services/db.service';
-import { RoomData } from '../Backend/schema'; 
+import { OpenRoomData } from '../Backend/schema';
 import { Dropdown } from 'react-native-element-dropdown';
 
 type JoinGameRoomModalProps = {
@@ -39,24 +39,38 @@ export default function JoinGameRoomModal({
   const [roomId, setRoomId] = useState(0);
   const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
+  const [loadingRooms, setLoadingRooms] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadRooms = async () => {
-      // Assuming getAvailableRooms returns a Record<string, RoomData>
+      setLoadingRooms(true);
+      setLoadError(null);
       try {
-        const rooms: Record<string, RoomData> = await getAvailableRooms();
-        if(rooms) {
+        const rooms = await getAvailableRooms();
+        console.log('🚀 ~ loadRooms ~ raw rooms:', JSON.stringify(rooms));
+        if (rooms) {
           const available = Object.entries(rooms)
-            .filter(([_, roomData]) => roomData.status === 'waiting')
+            .filter((entry): entry is [string, OpenRoomData] => {
+              const roomData = entry[1];
+              return roomData != null && roomData.status === 'waiting';
+            })
             .map(([id, roomData]) => ({
-              roomId: Number(id),
-              playersJoined: Object.keys(roomData.players ?? {}).length,
-              totalPlayers: roomData.playerCount,
+              roomId: roomData.roomId ?? Number(id),
+              playersJoined: roomData.playersJoined ?? 0,
+              totalPlayers: roomData.totalPlayers,
             }));
+          console.log('🚀 ~ loadRooms ~ filtered available:', JSON.stringify(available));
           setAvailableRooms(available);
+        } else {
+          setAvailableRooms([]);
         }
-      } catch (e) {
-        console.error("Failed to load rooms", e);
+      } catch (e: any) {
+        console.error('Failed to load rooms', e);
+        setAvailableRooms([]);
+        setLoadError(e?.message || 'Failed to load rooms');
+      } finally {
+        setLoadingRooms(false);
       }
     };
     if (visible) loadRooms(); // Only load when modal opens
@@ -117,13 +131,23 @@ export default function JoinGameRoomModal({
               value={selectedRoomId}
               labelField="label"
               valueField="value"
-              placeholder={availableRooms.length > 0 ? "Select from list" : "No active rooms"}
-              disable={availableRooms.length === 0}
+              placeholder={
+                loadingRooms
+                  ? 'Loading rooms...'
+                  : availableRooms.length > 0
+                    ? 'Select from list'
+                    : 'No active rooms'
+              }
+              disable={loadingRooms || availableRooms.length === 0}
               onChange={item => {
                 setSelectedRoomId(item.value);
-                setRoomId(item.value); 
+                setRoomId(item.value);
               }}
             />
+
+            {loadError ? (
+              <Text style={styles.errorText}>{loadError}</Text>
+            ) : null}
 
             <View style={styles.actions}>
               <Pressable style={styles.cancelBtn} onPress={onClose}>
@@ -308,5 +332,12 @@ const styles = StyleSheet.create({
   },
   disabledText: {
     color: '#52525b',
-  }
+  },
+  errorText: {
+    color: '#f87171',
+    fontSize: 12,
+    marginTop: -20,
+    marginBottom: 16,
+    alignSelf: 'flex-start',
+  },
 });

@@ -1,5 +1,4 @@
 import {
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -7,8 +6,10 @@ import {
   View,
   KeyboardAvoidingView,
   StatusBar,
+  ScrollView,
 } from 'react-native';
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigators/types';
@@ -26,6 +27,7 @@ export default function Login() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const navigation = useNavigation<NavigationProp>();
   const { setUser } = useUser();
+  const insets = useSafeAreaInsets();
 
   const handleLogin1 = async () => {
     if (!email || !password) {
@@ -39,14 +41,8 @@ export default function Login() {
     }
 
     try {
-      const loggedInUser = await handleLogin(email, password);
+      const loggedInUser = await handleLogin(email.trim(), password);
       if (!loggedInUser) {
-        Snackbar.show({
-          text: 'Invalid credentials',
-          duration: 2000,
-          textColor: 'white',
-          backgroundColor: '#7f1d1d',
-        });
         return;
       }
       setUser(loggedInUser);
@@ -69,86 +65,98 @@ export default function Login() {
       </View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.keyboardView}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.suitRow}>
-            <Text style={styles.suitAccent}>♠</Text>
-            <Text style={styles.suitAccentRed}>♥</Text>
-            <Text style={styles.suitAccentRed}>♦</Text>
-            <Text style={styles.suitAccent}>♣</Text>
-          </View>
-          <Text style={styles.appName}>RUMMY</Text>
-          <Text style={styles.appSub}>CARD GAME</Text>
-        </View>
-
-        {/* Form card */}
-        <View style={styles.formCard}>
-          <Text style={styles.formHeading}>Welcome Back</Text>
-          <Text style={styles.formSubtitle}>Sign in to continue playing</Text>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>EMAIL</Text>
-            <TextInput
-              placeholder="Enter your email"
-              placeholderTextColor="#3f3f46"
-              value={email}
-              onChangeText={setEmail}
-              onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField(null)}
-              style={[
-                styles.input,
-                focusedField === 'email' && styles.inputFocused,
-              ]}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top + 16, 24),
+              paddingBottom: Math.max(insets.bottom + 16, 24),
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={styles.suitRow}>
+              <Text style={styles.suitAccent}>♠</Text>
+              <Text style={styles.suitAccentRed}>♥</Text>
+              <Text style={styles.suitAccentRed}>♦</Text>
+              <Text style={styles.suitAccent}>♣</Text>
+            </View>
+            <Text style={styles.appName}>BaaziX</Text>
+            <Text style={styles.appSub}>CARD GAME</Text>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>PASSWORD</Text>
-            <TextInput
-              placeholder="Enter your password"
-              placeholderTextColor="#3f3f46"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-              onFocus={() => setFocusedField('password')}
-              onBlur={() => setFocusedField(null)}
-              style={[
-                styles.input,
-                focusedField === 'password' && styles.inputFocused,
-              ]}
-            />
+          {/* Form card */}
+          <View style={styles.formCard}>
+            <Text style={styles.formHeading}>Welcome Back</Text>
+            <Text style={styles.formSubtitle}>Sign in to continue playing</Text>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>EMAIL</Text>
+              <TextInput
+                placeholder="Enter your email"
+                placeholderTextColor="#3f3f46"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
+                style={[
+                  styles.input,
+                  focusedField === 'email' && styles.inputFocused,
+                ]}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>PASSWORD</Text>
+              <TextInput
+                placeholder="Enter your password"
+                placeholderTextColor="#3f3f46"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                style={[
+                  styles.input,
+                  focusedField === 'password' && styles.inputFocused,
+                ]}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={styles.loginBtn}
+              onPress={handleLogin1}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.loginBtnText}>LOGIN</Text>
+            </TouchableOpacity>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity
+              style={styles.signupBtn}
+              onPress={() => navigation.replace('SignUp')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.signupBtnText}>
+                New here?{' '}
+                <Text style={styles.signupLink}>Create an account</Text>
+              </Text>
+            </TouchableOpacity>
           </View>
-
-          <TouchableOpacity
-            style={styles.loginBtn}
-            onPress={handleLogin1}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.loginBtnText}>LOGIN</Text>
-          </TouchableOpacity>
-
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <TouchableOpacity
-            style={styles.signupBtn}
-            onPress={() => navigation.navigate('SignUp')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.signupBtnText}>
-              New here?{' '}
-              <Text style={styles.signupLink}>Create an account</Text>
-            </Text>
-          </TouchableOpacity>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -158,8 +166,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0a0a0f',
-    paddingHorizontal: 24,
-    paddingTop: 60,
   },
   suitGrid: {
     position: 'absolute',
@@ -170,6 +176,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingTop: 20,
+    paddingHorizontal: 10,
   },
   suitChar: {
     fontSize: 40,
@@ -180,7 +187,12 @@ const styles = StyleSheet.create({
   },
   keyboardView: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 24,
   },
   header: {
     alignItems: 'center',

@@ -1,4 +1,4 @@
-package com.rummygame
+package com.bazzix
 
 import android.os.Bundle
 import com.facebook.react.ReactActivity

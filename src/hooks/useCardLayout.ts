@@ -110,7 +110,7 @@ const useCardLayout = ({
     const cy = safeY + safeHeight / 2;
 
     const rx = safeWidth / 2 - userSize / 2 - 20;
-    const ry = safeHeight / 2 - userSize / 2 - 40;
+    const ry = safeHeight / 2 - userSize / 2 - 64;
 
     const startAngle = Math.PI / 2;
     const angleStep = (2 * Math.PI) / playersCount;

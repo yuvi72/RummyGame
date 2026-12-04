@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — BaaziX</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --card: #111117;
+      --danger-bg: #140c0e;
+      --border: #27272a;
+      --danger-border: #7f1d1d;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #4ade80;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 32px 20px;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+    }
+    .card.danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+    .card.danger h2 { color: #fca5a5; }
+    p, li {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    ol, ul {
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    strong { color: var(--text); }
+    .email-btn {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 800;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding-top: 8px;
+    }
+    .nav a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="header">
+      <div class="badge">BaaziX · Account Deletion</div>
+      <h1>Delete Your BaaziX Account</h1>
+      <p class="sub">
+        You can permanently delete your BaaziX account and associated personal data either directly inside the mobile app or by submitting an email request.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Option 1: Delete Directly Inside the BaaziX App (Instant)</h2>
+      <p>If you still have BaaziX installed on your device:</p>
+      <ol>
+        <li>Open <strong>BaaziX</strong> and sign in to your account.</li>
+        <li>On the Home screen, tap the <strong>Settings</strong> gear icon (bottom-right).</li>
+        <li>Select <strong>Delete Account</strong>.</li>
+        <li>Enter your current password, type <strong>DELETE</strong> to confirm, and tap <strong>DELETE MY ACCOUNT</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Option 2: Request Deletion Without the App</h2>
+      <p>
+        If you have uninstalled BaaziX or cannot access the app, email our support team from the email address registered with your account (or include your registered email and username in the message):
+      </p>
+      <ul>
+        <li><strong>Email:</strong> yuvrajtripathi7020@gmail.com</li>
+        <li><strong>Subject:</strong> BaaziX Account Deletion Request</li>
+      </ul>
+      <a
+        class="email-btn"
+        href="mailto:yuvrajtripathi7020@gmail.com?subject=BaaziX%20Account%20Deletion%20Request&body=Please%20permanently%20delete%20my%20BaaziX%20account.%0A%0ARegistered%20Email%3A%20%0AUsername%3A%20"
+      >
+        Request Account Deletion via Email
+      </a>
+      <p style="margin-top: 12px;">
+        Email deletion requests are verified and completed within <strong>7 days</strong>.
+      </p>
+    </section>
+
+    <section class="card danger">
+      <h2>What Data Is Deleted &amp; Retention Policy</h2>
+      <ul>
+        <li><strong>Deleted permanently:</strong> Your Firebase Authentication account (email &amp; login credentials) and your Cloud Firestore user profile (username, email, and virtual chip balance).</li>
+        <li><strong>Temporary gameplay data:</strong> Active multiplayer room/turn data in Firebase Realtime Database is ephemeral and cleared when a room closes; any player display name in finished/archived rooms is not linked to retained credentials after account deletion.</li>
+        <li><strong>No recovery:</strong> Account deletion is permanent and cannot be reversed.</li>
+      </ul>
+    </section>
+
+    <nav class="nav">
+      <a href="./index.html">← BaaziX Home</a>
+      <a href="./privacy-policy.html">Privacy Policy →</a>
+    </nav>
+  </main>
+</body>
+</html>

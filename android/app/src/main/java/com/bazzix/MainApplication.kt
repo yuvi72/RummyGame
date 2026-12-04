@@ -1,4 +1,4 @@
-package com.rummygame
+package com.bazzix
 
 import android.app.Application
 import com.facebook.react.PackageList
